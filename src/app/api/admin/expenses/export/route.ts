@@ -67,6 +67,10 @@ export async function GET(request: NextRequest) {
 
   const csv = buildExpensesCsv((data ?? []) as ExpenseRow[]);
   const filename = getExportFilename(from, to);
+  if (request.nextUrl.searchParams.get("format") === "xlsx") {
+    const { excelReport } = await import("@/lib/workbook");
+    return excelReport(csv, filename, "Koszty");
+  }
 
   return new Response(csv, {
     headers: {
@@ -123,7 +127,11 @@ function formatCsvRow(values: string[]) {
 }
 
 function escapeCsvValue(value: string) {
-  const escapedValue = value.replaceAll('"', '""');
+  const safe =
+    /^\s*[=+@-]/.test(value) && !/^-?\d+([,.]\d+)?$/.test(value)
+      ? String.fromCharCode(39) + value
+      : value;
+  const escapedValue = safe.replaceAll('"', '""');
 
   return `"${escapedValue}"`;
 }
@@ -154,5 +162,5 @@ function normalizeDateParam(value: string | null) {
 function getExportFilename(from: string | null, to: string | null) {
   const suffix = from || to ? `${from ?? "start"}_${to ?? "koniec"}` : "all";
 
-  return `pawly-ewidencja-kosztow-${suffix}.csv`;
+  return `szczypta-ewidencja-kosztow-${suffix}.csv`;
 }

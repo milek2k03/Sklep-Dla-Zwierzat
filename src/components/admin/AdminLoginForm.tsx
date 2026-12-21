@@ -4,7 +4,16 @@ import { useRouter } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 import { FormEvent, useState } from "react";
 
-export function AdminLoginForm() {
+export function AdminLoginForm({
+  migrate,
+  local,
+  setup,
+}: {
+  local: boolean;
+  migrate: boolean;
+  setup: boolean;
+}) {
+  const [code, setCode] = useState("");
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,7 +31,7 @@ export function AdminLoginForm() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, code, migrate }),
       });
       const result = (await response.json().catch(() => null)) as {
         message?: string;
@@ -36,7 +45,7 @@ export function AdminLoginForm() {
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("Supabase nie jest jeszcze skonfigurowany.");
+      setError("Nie udało się połączyć z panelem.");
     } finally {
       setIsLoading(false);
     }
@@ -52,14 +61,31 @@ export function AdminLoginForm() {
       </div>
 
       <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#1f1f1f]">
-        Panel admina
+        {setup ? "Utwórz konto administratora" : "Panel admina"}
       </h1>
       <p className="mt-3 text-sm leading-6 text-[#6d675f]">
-        Zaloguj się kontem Supabase Auth, które ma wpis w tabeli
-        <span className="font-semibold text-[#1f1f1f]"> admin_profiles</span>.
+        {migrate
+          ? "Podaj dotychczasowy e-mail i hasło lokalnego CMS. Po ich sprawdzeniu utworzymy konto administratora w Supabase z tymi samymi danymi."
+          : setup
+            ? "Wybierz własny e-mail i hasło do lokalnego CMS. Jednorazowy kod znajdziesz w pliku .books/kod-cms.txt w folderze projektu."
+            : local
+              ? "Zaloguj się do lokalnego panelu Szczypty Ciepła."
+              : "Zaloguj się kontem administratora Supabase."}
       </p>
 
       <div className="mt-6 space-y-4">
+        {setup && (
+          <label className="block text-sm font-semibold">
+            Kod aktywacyjny
+            <input
+              className="field-input mt-2"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="one-time-code"
+              required
+            />
+          </label>
+        )}
         <label className="block">
           <span className="text-sm font-semibold text-[#1f1f1f]">E-mail</span>
           <input
@@ -79,7 +105,10 @@ export function AdminLoginForm() {
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
+            minLength={setup ? 12 : undefined}
+            maxLength={240}
+            placeholder={setup ? "Minimum 12 znaków" : undefined}
+            autoComplete={setup ? "new-password" : "current-password"}
             required
           />
         </label>
@@ -96,7 +125,13 @@ export function AdminLoginForm() {
         className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#1f1f1f] px-6 text-sm font-semibold text-white transition hover:bg-[#34302d] disabled:cursor-not-allowed disabled:opacity-60"
         disabled={isLoading}
       >
-        {isLoading ? "Logowanie..." : "Zaloguj"}
+        {isLoading
+          ? "Logowanie…"
+          : migrate
+            ? "Utwórz konto w Supabase i zaloguj"
+            : setup
+              ? "Utwórz konto i zaloguj"
+              : "Zaloguj"}
       </button>
     </form>
   );

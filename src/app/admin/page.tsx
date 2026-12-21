@@ -1,36 +1,28 @@
+import { getAdminProducts } from "@/lib/products";
+import { canBuyBook } from "@/lib/inventory";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   AlertTriangle,
-  Boxes,
   ChevronDown,
   ClipboardCheck,
-  Clock3,
   Eye,
-  FileSpreadsheet,
   PackageCheck,
-  PackageX,
-  ReceiptText,
   RotateCcw,
   Search,
-  ShieldCheck,
-  TrendingUp,
-  Truck,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { SalesPeriod } from "@/components/admin/SalesPeriod";
 import { AutoFitText } from "@/components/admin/AutoFitText";
 import { AdminOrderStatusSelect } from "@/components/admin/AdminOrderStatusSelect";
 import { AdminRefundButton } from "@/components/admin/AdminRefundButton";
-import { AdminSignOutButton } from "@/components/admin/AdminSignOutButton";
 import { storeBrandName } from "@/lib/brand";
 import { deliveryOptions, getShippingCarrierForDeliveryMethod } from "@/lib/delivery";
 import { formatPercent, formatPrice } from "@/lib/format";
 import {
-  isOrderStatus,
   orderStatusLabels,
-  orderStatuses,
   type OrderStatus,
 } from "@/lib/order-status";
 import { expireUnpaidOrders } from "@/lib/orders/expire-unpaid";
@@ -54,23 +46,16 @@ type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
   order_items: Database["public"]["Tables"]["order_items"]["Row"][];
   order_events: Database["public"]["Tables"]["order_events"]["Row"][];
 };
-type OrderItemRow = Database["public"]["Tables"]["order_items"]["Row"];
-type ProductRow = Database["public"]["Tables"]["products"]["Row"];
-type OrderEventRow = Database["public"]["Tables"]["order_events"]["Row"] & {
-  orders: Pick<Database["public"]["Tables"]["orders"]["Row"], "order_number"> | null;
-};
 type ReturnCaseRow = Database["public"]["Tables"]["return_cases"]["Row"];
-type ReturnCaseItemRow = Database["public"]["Tables"]["return_case_items"]["Row"];
-type FinancialOrderItemRow = Pick<
-  OrderItemRow,
-  "line_total" | "purchase_total" | "quantity" | "unit_purchase_price"
->;
 type FinancialOrderRow = Pick<
   Database["public"]["Tables"]["orders"]["Row"],
   | "created_at"
   | "delivery_cost"
   | "discount_total"
   | "id"
+  | "order_number"
+  | "delivery_method"
+  | "customer_email_sent_at"
   | "paid_at"
   | "refund_delivery_total"
   | "refund_total"
@@ -80,18 +65,7 @@ type FinancialOrderRow = Pick<
   | "subtotal"
   | "total"
   | "updated_at"
-> & {
-  order_items: FinancialOrderItemRow[];
-};
-type FinancialReturnCaseItemRow = Pick<
-  ReturnCaseItemRow,
-  "quantity" | "return_condition"
-> & {
-  order_items: Pick<
-    OrderItemRow,
-    "purchase_total" | "quantity" | "unit_purchase_price"
-  > | null;
-};
+>;
 type FinancialReturnCaseRow = Pick<
   ReturnCaseRow,
   | "approved_refund_amount"
@@ -100,9 +74,7 @@ type FinancialReturnCaseRow = Pick<
   | "order_id"
   | "refunded_at"
   | "updated_at"
-> & {
-  return_case_items: FinancialReturnCaseItemRow[];
-};
+>;
 type DashboardCustomerReturn = {
   amount: number;
   date: string;
@@ -148,7 +120,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const currentPage = normalizePage(resolvedSearchParams.page);
   const ordersFrom = (currentPage - 1) * ordersPerPage;
   const ordersTo = ordersFrom + ordersPerPage - 1;
-  const hasFilters = Boolean(orderSearch || statusFilter);
+  const hasFilters = Boolean(orderSearch);
   await expireUnpaidOrders();
   const supabase = await createSupabaseServerClient();
   let ordersQuery = supabase
@@ -157,13 +129,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     .order("created_at", { ascending: false })
     .range(ordersFrom, ordersTo);
 
-  if (orderSearch) {
-    ordersQuery = ordersQuery.ilike("order_number", `%${orderSearch}%`);
-  }
-
-  if (statusFilter) {
-    ordersQuery = ordersQuery.eq("status", statusFilter);
-  }
+  if (orderSearch) ordersQuery = ordersQuery.or(orderSearchFilter(orderSearch));
+  if (statusFilter === "refunded") ordersQuery = ordersQuery.or(refundFilter);
+  else if (statusFilter !== "all") ordersQuery = ordersQuery.eq("status", statusFilter);
 
   const [statusCounts, dashboard, ordersResult] = await Promise.all([
     getStatusCounts(orderSearch),
@@ -189,67 +157,10 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-      <div className="rounded-lg border border-[#eee7db] bg-white p-6 shadow-sm sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[#2f6b3f]">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              Dostęp chroniony
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1f1f1f]">
-              Zamówienia {storeBrandName}
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-[#6d675f]">
-              Zalogowano jako {adminSession.email ?? "admin"}. Widok korzysta z
-              RLS i serwerowej weryfikacji roli.
-            </p>
-          </div>
-          <div className="hidden">
-            <Link
-              href="/admin/discounts"
-              className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              Rabaty
-            </Link>
-            <Link
-              href="/admin/products"
-              className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              Produkty
-            </Link>
-            <Link
-              href="/admin/returns"
-              className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              Zwroty
-            </Link>
-            <Link
-              href="/admin/expenses"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              <ReceiptText className="h-4 w-4" aria-hidden="true" />
-              Koszty
-            </Link>
-            <Link
-              href="/api/admin/sales-ledger/export"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              Sprzedaż CSV
-            </Link>
-            <Link
-              href="/api/admin/expenses/export"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              Koszty CSV
-            </Link>
-            <div className="sm:col-span-2">
-              <AdminSignOutButton />
-            </div>
-          </div>
-        </div>
-      </div>
+      <h1 className="sr-only">Sprzedaż i zamówienia</h1>
+      {adminSession.userId === "local" && (
+        <p className="mb-4 text-sm text-slate-300">Panel lokalny · Płatności i zwroty są symulowane.</p>
+      )}
 
       {error ? (
         <div className="mt-6 rounded-lg border border-[#f3cbbd] bg-[#fff1e8] p-5 text-sm text-[#a64022]">
@@ -257,137 +168,39 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         </div>
       ) : null}
 
-      <AdminDashboard dashboard={dashboard} statusCounts={statusCounts} />
+      <AdminDashboard dashboard={dashboard} />
 
-      <section className="mt-6 rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[#9b6f39]">
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              Ewidencja sprzedaży
-            </p>
-            <h2 className="mt-2 text-xl font-semibold text-[#1f1f1f]">
-              Eksport CSV
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6d675f]">
-              Pobierz prostą ewidencję przychodu: każde zamówienie, produkty,
-              dostawa pobrana od klienta, status, forma płatności i kwota
-              narastająco. Plik otworzysz w Excelu albo Google Sheets.
-            </p>
-          </div>
-          <form
-            action="/api/admin/sales-ledger/export"
-            className="grid gap-3 sm:grid-cols-[150px_150px_auto]"
-          >
-            <label className="block text-sm font-semibold text-[#1f1f1f]">
-              Od
-              <input
-                className="field-input mt-2 min-h-10 py-2"
-                name="from"
-                type="date"
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[#1f1f1f]">
-              Do
-              <input
-                className="field-input mt-2 min-h-10 py-2"
-                name="to"
-                type="date"
-              />
-            </label>
-            <button
-              type="submit"
-              className="inline-flex min-h-10 items-center justify-center gap-2 self-end rounded-full bg-[#1f1f1f] px-5 text-sm font-semibold text-white transition hover:bg-[#34302d]"
-            >
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              Pobierz CSV
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <div
-        className="mt-6 scroll-mt-6 overflow-x-auto rounded-lg border border-[#eee7db] bg-white p-3 shadow-sm"
-        id={ordersControlsAnchor}
-      >
-        <div className="flex min-w-max gap-2">
-          <StatusFilterLink
-            href={buildAdminHref({ q: orderSearch })}
-            isActive={!statusFilter}
-            label="Wszystkie"
-            count={statusCounts.all}
-          />
-          {orderStatuses.map((status) => (
+      <section id={ordersControlsAnchor} className="mt-6 scroll-mt-6 rounded-lg border border-[#eee7db] bg-white p-3 shadow-sm sm:p-5">
+        <h2 className="mb-3 text-xl font-semibold">Zamówienia</h2>
+        <div className="flex flex-wrap gap-2">
+          {orderTabs.map(({ status, label }) => (
             <StatusFilterLink
               key={status}
-              href={buildAdminHref({ q: orderSearch, status })}
+              href={buildAdminOrdersPageHref({ q: orderSearch, status, page: 1 })}
               isActive={statusFilter === status}
-              label={orderStatusLabels[status]}
+              label={label}
               count={statusCounts[status]}
-              status={status}
+              status={status === "paid" || status === "cancelled" ? status : undefined}
             />
           ))}
         </div>
-      </div>
-
-      <form
-        action="/admin"
-        className="mt-6 rounded-lg border border-[#eee7db] bg-white p-4 shadow-sm"
-      >
-        {statusFilter ? (
+        <form action={`/admin#${ordersControlsAnchor}`} className="mt-4 flex flex-wrap items-center gap-2">
           <input type="hidden" name="status" value={statusFilter} />
-        ) : null}
-
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-          <label className="block">
-            <span className="text-sm font-semibold text-[#1f1f1f]">
-              Numer zamówienia
-            </span>
-            <span className="relative mt-2 block">
-              <Search
-                className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7a746d]"
-                aria-hidden="true"
-              />
-              <input
-                id="admin-order-search"
-                name="q"
-                type="search"
-                defaultValue={orderSearch}
-                placeholder="np. PAWLY-MJ..."
-                className="field-input admin-order-search-input min-h-11 py-2.5"
-              />
-            </span>
+          <label className="relative min-w-0 basis-full sm:flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input key={orderSearch} id="admin-order-search" name="q" type="search" maxLength={80}
+              defaultValue={orderSearch} aria-label="Numer zamówienia, e-mail lub imię i nazwisko klienta"
+              placeholder="Numer, e-mail lub nazwisko" className="field-input min-h-11 py-2! pl-10!" />
           </label>
-
-          <button
-            type="submit"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#1f1f1f] px-5 text-sm font-semibold text-white transition hover:bg-[#34302d]"
-          >
-            <Search
-              className="h-4 w-4"
-              aria-hidden="true"
-            />
-            Filtruj
-          </button>
-          {hasFilters ? (
-            <Link
-              href="/admin"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#d7cab9] px-5 text-sm font-semibold text-[#1f1f1f] transition hover:border-[#1f1f1f]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-              Wyczyść
+          <button type="submit" className="min-h-11 rounded-md bg-[#f4a261] px-5 text-sm font-semibold text-[#15171b] hover:bg-[#ffb779]">Szukaj</button>
+          {orderSearch && (
+            <Link href={buildAdminOrdersPageHref({status: statusFilter, page: 1, q: ""})}
+              className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold">
+              <X className="h-4 w-4" aria-hidden="true" /> Wyczyść
             </Link>
-          ) : null}
-        </div>
-        {hasFilters ? (
-          <p className="mt-3 text-sm text-[#6d675f]">
-            Aktywne filtry:{" "}
-            <span className="font-semibold text-[#1f1f1f]">
-              {formatActiveFilters(orderSearch, statusFilter)}
-            </span>
-          </p>
-        ) : null}
-      </form>
+          )}
+        </form>
+      </section>
 
       <div className="mt-6 overflow-hidden rounded-lg border border-[#eee7db] bg-white shadow-sm">
         {orders.length === 0 ? (
@@ -401,7 +214,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             <p className="mt-2 text-sm text-[#6d675f]">
               {hasFilters
                 ? "Zmień filtry lub wyczyść wyszukiwanie."
-                : "Gdy klient złoży zamówienie przez checkout, pojawi się tutaj."}
+                : "W tej kategorii nie ma jeszcze zamówień."}
             </p>
           </div>
         ) : (
@@ -432,7 +245,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                         {order.customer_full_name}
                       </p>
                       <p className="mt-1 truncate text-sm text-[#6d675f]">
-                        {order.customer_email} • {order.customer_phone}
+                        {order.customer_email}
                       </p>
                       <p className="mt-1 text-xs text-[#7a746d]">
                         {new Date(order.created_at).toLocaleString("pl-PL")}
@@ -490,7 +303,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                         </p>
                       ) : (
                         <p className="mt-1 text-xs text-[#8a8177]">
-                          Brak trackingu
+                          {order.delivery_method==="pdf"?"E-book":"Brak trackingu"}
                         </p>
                       )}
                     </div>
@@ -500,7 +313,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                     <details className="group overflow-hidden rounded-lg border border-transparent bg-transparent">
                       <AdminDetailsSummary
                         actionLabel="Otwórz obsługę"
-                        description="Status, tracking, zwrot"
+                        description="Status i zwrot"
                         icon={ClipboardCheck}
                         title="Obsługa zamówienia"
                         variant="primary"
@@ -538,7 +351,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                     <details className="group overflow-hidden rounded-lg border border-transparent bg-transparent">
                       <AdminDetailsSummary
                         actionLabel="Otwórz szczegóły"
-                        description="Produkty, dostawa, historia"
+                        description="E-booki i historia zamówienia"
                         icon={Eye}
                         title="Szczegóły"
                         variant="secondary"
@@ -561,10 +374,6 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                                   <span className="mt-1 block text-xs">
                                     ID: {getOrderItemProductId(item.product_slug)}
                                   </span>
-                                  <span className="mt-1 block text-xs text-[#7a746d]">
-                                    Zakup: {formatPrice(getOrderItemPurchaseTotal(item))}{" "}
-                                    • Zysk: {formatPrice(getOrderItemProfit(item))}
-                                  </span>
                                 </span>
                                 <span className="font-semibold text-[#1f1f1f]">
                                   {formatPrice(Number(item.line_total))}
@@ -575,7 +384,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                         </div>
 
                         <div className="rounded-lg bg-[#fffdf8] p-4 text-sm text-[#6d675f]">
-                          <p className="font-semibold text-[#1f1f1f]">Dostawa</p>
+                          <p className="font-semibold text-[#1f1f1f]">{order.delivery_method==="pdf"?"Dostęp cyfrowy":"Dostawa"}</p>
                           <p className="mt-2">
                             {getAdminDeliveryName(order.delivery_method)}
                           </p>
@@ -774,553 +583,70 @@ function AdminDetailsSummary({
 
 function AdminDashboard({
   dashboard,
-  statusCounts,
 }: {
   dashboard: Awaited<ReturnType<typeof getAdminDashboardData>>;
-  statusCounts: Record<OrderStatus, number> & { all: number };
 }) {
-  const cards = [
-    {
-      href: "/admin?status=new",
-      icon: Clock3,
-      label: "Nowe zamówienia",
-      value: statusCounts.new,
-      hint: "Wymagają pierwszej obsługi",
-    },
-    {
-      href: "/admin?status=paid",
-      icon: Truck,
-      label: "Do wysłania",
-      value: statusCounts.paid,
-      hint: "Opłacone, jeszcze niewysłane",
-    },
-    {
-      href: "/admin?status=shipped",
-      icon: PackageCheck,
-      label: "Wysłane",
-      value: statusCounts.shipped,
-      hint: "Paczki przekazane przewoźnikowi",
-    },
-    {
+  const activity = dashboard.unregisteredActivity;
+  const actions = [
+    ...dashboard.missingEmails.map(order => ({
+      label: "Brak potwierdzenia wysyłki e-maila",
+      detail: order.order_number,
+      href: buildAdminOrdersPageHref({page:1, q:order.order_number, status:"paid"}),
+    })),
+    ...(dashboard.openReturnCasesCount ? [{
+      label: "Otwarte zwroty i reklamacje",
+      detail: String(dashboard.openReturnCasesCount),
       href: "/admin/returns",
-      icon: RotateCcw,
-      label: "Sprawy posprzedażowe",
-      value: dashboard.openReturnCasesCount,
-      hint: "Zwroty, reklamacje i wymiany",
-    },
-    {
-      href: "/admin/products",
-      icon: Boxes,
-      label: "Niski stan",
-      value: dashboard.lowStockProducts.length,
-      hint: "Aktywne produkty poniżej 5 szt.",
-    },
+    }] : []),
+    ...dashboard.incompleteBooks.map(book => ({
+      label: book.name,
+      detail: "Uzupełnij " + [
+        !book.hasPdf && "PDF",
+        !book.imageUrl && "okładkę",
+        !(book.price > 0) && "cenę",
+      ].filter(Boolean).join(", "),
+      href: "/admin/products?edit=" + encodeURIComponent(book.id),
+    })),
   ];
-  const tasks = [
-    {
-      href: "/admin?status=paid",
-      label: "Spakuj i wyślij opłacone zamówienia",
-      value: statusCounts.paid,
-      hint: "Najważniejsze, bo klient już zapłacił.",
-      tone: "urgent",
-    },
-    {
-      href: "/admin?status=new",
-      label: "Sprawdź nowe zamówienia",
-      value: statusCounts.new,
-      hint: "Oczekują na płatność albo pierwszą obsługę.",
-      tone: "neutral",
-    },
-    {
-      href: "/admin/returns",
-      label: "Obsłuż zwroty i reklamacje",
-      value: dashboard.openReturnCasesCount,
-      hint: "Otwarte sprawy posprzedażowe.",
-      tone: "neutral",
-    },
-    {
-      href: "/admin/products",
-      label: "Uzupełnij niski stan magazynowy",
-      value: dashboard.lowStockProducts.length,
-      hint: "Aktywne produkty poniżej 5 sztuk.",
-      tone: "neutral",
-    },
-    {
-      href: "/admin?status=new",
-      label: "Sprawdź zaległe płatności Stripe",
-      value: dashboard.staleUnpaidOrdersCount,
-      hint: "Nieopłacone dłużej niż 15 minut. Cron powinien je anulować.",
-      tone: dashboard.staleUnpaidOrdersCount > 0 ? "urgent" : "ok",
-    },
-  ];
-  const activeTasks = tasks.filter((task) => task.value > 0);
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="grid items-stretch gap-4 lg:grid-cols-3">
-        <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#244a34] bg-[#111817] p-5 text-white shadow-sm ring-1 ring-[#62e89c]/10">
-          <div className="flex min-h-[132px] items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#7ff0a6]">
-                Wynik sprzedaży
-              </p>
-              <h2 className="mt-2 min-h-[24px] text-base font-semibold leading-6 text-white">
-                Czysty zysk z transakcji
-              </h2>
-              <AutoFitText
-                className="mt-4 font-semibold leading-none tracking-tight text-white tabular-nums"
-                maxFontSize={36}
-                minFontSize={18}
-                title={formatPrice(dashboard.financials.netProfit)}
-              >
-                {formatPrice(dashboard.financials.netProfit)}
-              </AutoFitText>
-              <p className="mt-3 min-h-[40px] text-sm font-medium leading-5 text-[#b7c9c0]">
-                Cena sprzedaży minus cena zakupu
-              </p>
-            </div>
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#2f6b3f] bg-[#173323] text-[#8df2b2]">
-              <TrendingUp className="h-6 w-6" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#8ea69a]">
-                Sprzedaż
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.financials.salesTotal)}
-              >
-                {formatPrice(dashboard.financials.salesTotal)}
-              </AutoFitText>
-            </div>
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#8ea69a]">
-                Koszt zakupu
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.financials.purchaseCostTotal)}
-              >
-                {formatPrice(dashboard.financials.purchaseCostTotal)}
-              </AutoFitText>
-            </div>
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#8ea69a]">
-                Transakcje
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={String(dashboard.financials.transactionCount)}
-              >
-                {dashboard.financials.transactionCount}
-              </AutoFitText>
-            </div>
-          </div>
-          <div className="mt-auto pt-4">
-            <p className="rounded-lg border border-[#244a34] bg-[#0d1412] p-3 text-xs leading-5 text-[#c6d7ce]">
-              Suma z zamówień opłaconych i wysłanych. Nie miesza się z refundami,
-              żeby wynik sprzedaży i straty były widoczne osobno.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#55302d] bg-[#191313] p-5 text-white shadow-sm ring-1 ring-[#ff9b85]/10">
-          <div className="flex min-h-[132px] items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#ffb09b]">
-                Koszty po zwrotach
-              </p>
-              <h2 className="mt-2 min-h-[24px] text-base font-semibold leading-6 text-white">
-                Straty łącznie
-              </h2>
-              <AutoFitText
-                className="mt-4 font-semibold leading-none tracking-tight text-white tabular-nums"
-                maxFontSize={36}
-                minFontSize={18}
-                title={formatPrice(dashboard.financials.totalLoss)}
-              >
-                {formatPrice(dashboard.financials.totalLoss)}
-              </AutoFitText>
-              <p className="mt-3 min-h-[40px] text-sm font-medium leading-5 text-[#d5b7ae]">
-                Refundy klientom plus towar poza sprzedażą
-              </p>
-            </div>
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#7a3a32] bg-[#331d1b] text-[#ffb09b]">
-              <PackageX className="h-6 w-6" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#bfa098]">
-                Zwroty klientom
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.financials.customerRefundLoss)}
-              >
-                {formatPrice(dashboard.financials.customerRefundLoss)}
-              </AutoFitText>
-            </div>
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#bfa098]">
-                Towar poza sprzedażą
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.financials.inventoryLoss)}
-              >
-                {formatPrice(dashboard.financials.inventoryLoss)}
-              </AutoFitText>
-            </div>
-          </div>
-          <div className="mt-auto pt-4">
-            <p className="rounded-lg border border-[#55302d] bg-[#120e0e] p-3 text-xs leading-5 text-[#e2c7bf]">
-              Towar nienadający się do sprzedaży jest liczony po cenie zakupu.
-              Refundy są liczone oddzielnie od straty magazynowej.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#594b2b] bg-[#181610] p-5 text-white shadow-sm ring-1 ring-[#f0c36a]/10">
-          <div className="flex min-h-[132px] items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#f0c36a]">
-                Limit działalności nierejestrowanej
-              </p>
-              <h2 className="mt-2 min-h-[24px] text-base font-semibold leading-6 text-white">
-                Bieżący kwartał
-              </h2>
-              <AutoFitText
-                className="mt-4 font-semibold leading-none tracking-tight text-white tabular-nums"
-                maxFontSize={36}
-                minFontSize={18}
-                title={formatPrice(dashboard.unregisteredActivity.quarterRevenue)}
-              >
-                {formatPrice(dashboard.unregisteredActivity.quarterRevenue)}
-              </AutoFitText>
-              <AutoFitText
-                className="mt-3 min-h-[40px] font-medium leading-5 text-[#d8c69a]"
-                maxFontSize={14}
-                minFontSize={10}
-                title={`Limit: ${formatPrice(dashboard.unregisteredActivity.quarterLimit)}`}
-              >
-                Limit: {formatPrice(dashboard.unregisteredActivity.quarterLimit)}
-              </AutoFitText>
-            </div>
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#80662f] bg-[#332817] text-[#f0c36a]">
-              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#c8b987]">
-                Ten miesiąc
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.unregisteredActivity.monthRevenue)}
-              >
-                {formatPrice(dashboard.unregisteredActivity.monthRevenue)}
-              </AutoFitText>
-            </div>
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <AutoFitText
-                className="font-semibold uppercase leading-4 tracking-wide text-[#c8b987]"
-                maxFontSize={12}
-                minFontSize={9}
-                title="Wykorzystanie"
-              >
-                Wykorzystanie
-              </AutoFitText>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={dashboard.unregisteredActivity.usagePercent}
-              >
-                {dashboard.unregisteredActivity.usagePercent}
-              </AutoFitText>
-            </div>
-            <div className="flex min-h-[92px] min-w-0 flex-col justify-between rounded-lg border border-white/10 bg-black/20 px-3 py-3">
-              <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-[#c8b987]">
-                Zostało
-              </p>
-              <AutoFitText
-                className="mt-2 font-semibold leading-6 text-white tabular-nums"
-                maxFontSize={18}
-                minFontSize={11}
-                title={formatPrice(dashboard.unregisteredActivity.remaining)}
-              >
-                {formatPrice(dashboard.unregisteredActivity.remaining)}
-              </AutoFitText>
-            </div>
-          </div>
-          <div className="mt-auto pt-4">
-            <p className="rounded-lg border border-[#594b2b] bg-[#11100c] p-3 text-xs leading-5 text-[#e3d3a7]">
-              {dashboard.unregisteredActivity.warning}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <FinancialReportExportForm
-          action="/api/admin/financial-report/export"
-          buttonLabel="Pobierz szczegółowy CSV"
-          description="Pełny eksport: podsumowanie, pozycje zamówień, koszty zakupu, marże, refundy oraz straty magazynowe."
-          title="Raport szczegółowy do Excela"
-          variant="detail"
-        />
-        <FinancialReportExportForm
-          action="/api/admin/financial-report/pit/export"
-          buttonLabel="Pobierz ewidencję CSV"
-          description="Ewidencja działalności nierejestrowanej: sprzedaż, zwroty klientów, koszty, korekty kosztów, limit i finalne liczby do PIT-36."
-          title="Ewidencja działalności nierejestrowanej"
-          variant="pit"
-        />
-      </div>
-
-      <div className="rounded-lg border border-[#26313c] bg-[#111820] p-4 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-white">Do zrobienia</p>
-            <p className="mt-1 text-xs leading-5 text-[#9fb1bd]">
-              Krótka lista rzeczy, które najczęściej blokują obsługę sklepu.
-            </p>
-          </div>
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-semibold text-[#cbd6df]">
-            {activeTasks.length === 0
-              ? "Brak pilnych zadań"
-              : `${activeTasks.length} aktywne`}
-          </span>
-        </div>
-        <div className="mt-4 grid gap-3 lg:grid-cols-5">
-          {tasks.map((task) => (
-            <Link
-              className={[
-                "rounded-lg border p-3 transition hover:-translate-y-0.5",
-                task.value > 0 && task.tone === "urgent"
-                  ? "border-[#ff9b85]/50 bg-[#331d1b] text-white"
-                  : task.value > 0
-                    ? "border-[#f0c36a]/40 bg-[#2b2517] text-white"
-                    : "border-white/10 bg-black/20 text-[#cbd6df]",
-              ].join(" ")}
-              href={task.href}
-              key={task.label}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold">{task.label}</p>
-                <span
-                  className={[
-                    "rounded-full px-2.5 py-1 text-sm font-semibold",
-                    task.value > 0 && task.tone === "urgent"
-                      ? "bg-[#ff9b85] text-[#1a0d0a]"
-                      : task.value > 0
-                        ? "bg-[#f0c36a] text-[#181610]"
-                        : "bg-white/10 text-[#cbd6df]",
-                  ].join(" ")}
-                >
-                  {task.value}
-                </span>
-              </div>
-              <p className="mt-2 text-xs leading-5 text-[#9fb1bd]">
-                {task.hint}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {cards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <Link
-              className="rounded-lg border border-[#eee7db] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#d7cab9]"
-              href={card.href}
-              key={card.label}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5efe5] text-[#1f1f1f]">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="text-2xl font-semibold text-[#1f1f1f]">
-                  {card.value}
-                </span>
-              </div>
-              <p className="mt-3 text-sm font-semibold text-[#1f1f1f]">
-                {card.label}
-              </p>
-              <p className="mt-1 text-xs leading-5 text-[#6d675f]">{card.hint}</p>
-            </Link>
-          );
-        })}
-      </div>
-
-      <div className="rounded-lg border border-[#eee7db] bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-[#1f1f1f]">
-              Niski stan magazynowy
-            </p>
-            <p className="mt-1 text-xs text-[#6d675f]">
-              Aktywne produkty z mniej niż 5 sztukami.
-            </p>
-          </div>
-          <Link
-            href="/admin/products"
-            className="text-sm font-semibold text-[#1f1f1f] underline-offset-4 hover:underline"
-          >
-            Produkty
-          </Link>
-        </div>
-        {dashboard.lowStockProducts.length > 0 ? (
-          <div className="mt-4 space-y-2">
-            {dashboard.lowStockProducts.map((product) => (
-              <div
-                className="flex items-center justify-between gap-3 rounded-lg bg-[#fffdf8] px-3 py-2 text-sm"
-                key={product.sku}
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-[#1f1f1f]">
-                    {product.name}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-[#6d675f]">
-                    ID: {product.sku}
-                  </span>
-                </span>
-                <span className="rounded-full bg-[#fff1e8] px-3 py-1 text-xs font-semibold text-[#a64022]">
-                  {product.stock_quantity} szt.
-                </span>
-              </div>
+    <div className="space-y-4">
+      {actions.length > 0 && (
+        <section className="rounded-lg border border-[#f4a261]/40 bg-[#191c22] p-4">
+          <h2 className="text-lg font-semibold text-white">Wymaga uwagi</h2>
+          <ul className="mt-2 divide-y divide-white/10">
+            {actions.map(action => (
+              <li key={action.href}>
+                <Link href={action.href} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm [overflow-wrap:anywhere] hover:underline">
+                  <span className="font-semibold text-white">{action.label}</span>
+                  <span className="text-[#f4b57f]">{action.detail} →</span>
+                </Link>
+              </li>
             ))}
-          </div>
-        ) : (
-          <p className="mt-4 rounded-lg bg-[#f0faf2] p-3 text-sm text-[#2f6b3f]">
-            Brak produktów z niskim stanem.
-          </p>
-        )}
-      </div>
-
-      <div className="rounded-lg border border-[#eee7db] bg-white p-4 shadow-sm xl:col-span-2">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-[#1f1f1f]">
-              Ostatnie zdarzenia
-            </p>
-            <p className="mt-1 text-xs text-[#6d675f]">
-              Płatności, wysyłki, e-maile, zwroty i reklamacje.
-            </p>
-          </div>
-          <span className="text-xs font-semibold text-[#6d675f]">
-            {dashboard.recentEvents.length} ostatnich
-          </span>
-        </div>
-        {dashboard.recentEvents.length > 0 ? (
-          <div className="mt-4 grid gap-2 lg:grid-cols-2">
-            {dashboard.recentEvents.map((event) => (
-              <div
-                className="rounded-lg bg-[#fffdf8] px-3 py-3 text-sm"
-                key={event.id}
-              >
-                <p className="font-semibold text-[#1f1f1f]">
-                  {formatOrderEvent(event)}
-                </p>
-                <p className="mt-1 text-xs text-[#6d675f]">
-                  {event.orders?.order_number ?? "Zamówienie"} •{" "}
-                  {new Date(event.created_at).toLocaleString("pl-PL")} •{" "}
-                  {formatEventActor(event.actor_type)}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-4 rounded-lg bg-[#fffdf8] p-3 text-sm text-[#6d675f]">
-            Brak zdarzeń do pokazania.
-          </p>
-        )}
-      </div>
+          </ul>
+        </section>
+      )}
+      <SalesPeriod daily={dashboard.financials} today={activity.today}>
+        <section className="min-w-0 rounded-lg border border-[#53462d] bg-[#1d1b16] p-5 sm:col-span-2 xl:col-span-1">
+          <h2 className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-[#f6cf84]">
+            Limit na bieżący kwartał
+            {activity.quarterLimit > 0 && <span>{activity.usagePercent}</span>}
+          </h2>
+          <AutoFitText className="mt-3 font-semibold leading-tight text-white tabular-nums" minFontSize={16} maxFontSize={32}>
+            {formatPrice(activity.quarterRevenue)}
+          </AutoFitText>
+          {activity.quarterLimit > 0 && (
+            <>
+              <progress aria-label="Wykorzystanie limitu kwartalnego" className="mt-2 block h-1.5 w-full accent-[#f4a261]" max={activity.quarterLimit} value={Math.min(activity.quarterLimit,activity.quarterRevenue)} />
+              <p className="mt-2 text-sm text-slate-300">
+                Pozostało {formatPrice(activity.remaining)} z {formatPrice(activity.quarterLimit)}
+              </p>
+            </>
+          )}
+          {activity.warning && <p className="mt-2 text-sm text-[#ffd18b]">{activity.warning}</p>}
+        </section>
+      </SalesPeriod>
     </div>
-    </div>
-  );
-}
-
-function FinancialReportExportForm({
-  action,
-  buttonLabel,
-  description,
-  title,
-  variant,
-}: {
-  action: string;
-  buttonLabel: string;
-  description: string;
-  title: string;
-  variant: "detail" | "pit";
-}) {
-  const isPit = variant === "pit";
-  const iconClassName = isPit ? "text-[#ffb09b]" : "text-[#7ff0a6]";
-  const focusClassName = isPit ? "focus:border-[#ffb09b]" : "focus:border-[#7ff0a6]";
-  const buttonClassName = isPit
-    ? "bg-[#ffb09b] text-[#1a0d0a] hover:bg-[#ffc4b4]"
-    : "bg-[#7ff0a6] text-[#07110b] hover:bg-[#9bf5ba]";
-
-  return (
-    <form
-      action={action}
-      className="rounded-lg border border-[#26313c] bg-[#111820] p-4 shadow-sm"
-    >
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_150px_150px]">
-        <div className="lg:col-span-3">
-          <p className="flex items-center gap-2 text-sm font-semibold text-white">
-            <FileSpreadsheet className={`h-4 w-4 ${iconClassName}`} aria-hidden="true" />
-            {title}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-[#9fb1bd]">
-            {description}
-          </p>
-        </div>
-        <label className="block text-xs font-semibold uppercase tracking-wide text-[#9fb1bd]">
-          Od
-          <input
-            className={`mt-2 min-h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm font-semibold text-white outline-none [color-scheme:dark] ${focusClassName}`}
-            name="from"
-            type="date"
-          />
-        </label>
-        <label className="block text-xs font-semibold uppercase tracking-wide text-[#9fb1bd]">
-          Do
-          <input
-            className={`mt-2 min-h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm font-semibold text-white outline-none [color-scheme:dark] ${focusClassName}`}
-            name="to"
-            type="date"
-          />
-        </label>
-        <button
-          type="submit"
-          className={`inline-flex min-h-10 items-center justify-center gap-2 self-end rounded-lg px-4 text-sm font-semibold transition ${buttonClassName}`}
-        >
-          <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-          {buttonLabel}
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -1330,10 +656,26 @@ function normalizeOrderSearch(value: string | string[] | undefined) {
   return rawValue?.trim().slice(0, 80) ?? "";
 }
 
-function normalizeOrderStatus(value: string | string[] | undefined) {
-  const rawValue = Array.isArray(value) ? value[0] : value;
+const orderTabs = [
+  { status: "paid", label: "Opłacone" },
+  { status: "all", label: "Wszystkie" },
+  { status: "cancelled", label: "Anulowane" },
+  { status: "refunded", label: "Zwrócone" },
+] as const;
+type OrderFilter = (typeof orderTabs)[number]["status"];
 
-  return isOrderStatus(rawValue) ? rawValue : null;
+function normalizeOrderStatus(value: string | string[] | undefined): OrderFilter {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return orderTabs.find(tab => tab.status === raw)?.status ?? "paid";
+}
+
+const refundFilter = "refund_total.gt.0,refunded_at.not.is.null,stripe_refund_id.not.is.null";
+
+function orderSearchFilter(search: string) {
+  const term = search.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replace(/[%_*]/g, "\\$&");
+  return ["order_number", "customer_email", "customer_full_name"]
+    .map(column => column + '.ilike."%' + term + '%"')
+    .join(",");
 }
 
 function normalizePage(value: string | string[] | undefined) {
@@ -1343,18 +685,6 @@ function normalizePage(value: string | string[] | undefined) {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-function formatActiveFilters(
-  orderSearch: string,
-  statusFilter: OrderStatus | null,
-) {
-  return [
-    orderSearch ? `numer "${orderSearch}"` : null,
-    statusFilter ? `status "${orderStatusLabels[statusFilter]}"` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
 function buildAdminHref({
   page,
   q,
@@ -1362,7 +692,7 @@ function buildAdminHref({
 }: {
   page?: number;
   q?: string;
-  status?: OrderStatus;
+  status?: OrderFilter;
 }) {
   const params = new URLSearchParams();
 
@@ -1390,173 +720,86 @@ function buildAdminOrdersPageHref({
 }: {
   page?: number;
   q?: string;
-  status?: OrderStatus;
+  status?: OrderFilter;
 }) {
   return `${buildAdminHref({ page, q, status })}#${ordersControlsAnchor}`;
 }
 
 async function getStatusCounts(orderSearch: string) {
   const supabase = await createSupabaseServerClient();
-  let query = supabase.from("orders").select("status");
-
-  if (orderSearch) {
-    query = query.ilike("order_number", `%${orderSearch}%`);
-  }
-
-  const { data } = await query;
-  const rows = (data ?? []) as Pick<
-    Database["public"]["Tables"]["orders"]["Row"],
-    "status"
-  >[];
-  const counts = orderStatuses.reduce(
-    (acc, status) => ({
-      ...acc,
-      [status]: 0,
-    }),
-    { all: rows.length } as Record<OrderStatus, number> & { all: number },
-  );
-
-  rows.forEach((row) => {
-    counts[row.status] += 1;
-  });
-
-  return counts;
+  const counts = await Promise.all(orderTabs.map(async ({status}) => {
+    let query = supabase.from("orders").select("id", {count: "exact", head: true});
+    if (orderSearch) query = query.or(orderSearchFilter(orderSearch));
+    if (status === "refunded") query = query.or(refundFilter);
+    else if (status !== "all") query = query.eq("status", status);
+    const {count} = await query;
+    return [status, count ?? 0] as const;
+  }));
+  return Object.fromEntries(counts) as Record<OrderFilter, number>;
 }
-
 async function getAdminDashboardData() {
   const supabase = await createSupabaseServerClient();
-  const unpaidOrderCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const [
     openReturnCasesResult,
-    lowStockResult,
-    recentEventsResult,
+    books,
     financialOrdersResult,
     returnLossResult,
-    staleUnpaidOrdersResult,
   ] =
     await Promise.all([
       supabase
         .from("return_cases")
         .select("id", { count: "exact", head: true })
         .neq("status", "closed"),
-      supabase
-        .from("products")
-        .select("sku, name, stock_quantity")
-        .eq("is_active", true)
-        .lt("stock_quantity", 5)
-        .order("stock_quantity", { ascending: true })
-        .order("name", { ascending: true })
-        .limit(8),
-      supabase
-        .from("order_events")
-        .select("*, orders(order_number)")
-        .order("created_at", { ascending: false })
-        .limit(10),
+      getAdminProducts(),
       supabase
         .from("orders")
-        .select("id, status, created_at, paid_at, subtotal, discount_total, delivery_cost, total, refund_total, refund_delivery_total, stripe_refund_id, refunded_at, updated_at, order_items(line_total, purchase_total, quantity, unit_purchase_price)"),
+        .select("id, order_number, delivery_method, customer_email_sent_at, status, created_at, paid_at, subtotal, discount_total, delivery_cost, total, refund_total, refund_delivery_total, stripe_refund_id, refunded_at, updated_at"),
       supabase
         .from("return_cases")
-        .select("order_id, approved_refund_amount, approved_delivery_refund_amount, created_at, updated_at, refunded_at, return_case_items(quantity, return_condition, order_items(purchase_total, quantity, unit_purchase_price))"),
-      supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .in("status", ["new", "confirmed"])
-        .eq("payment_method", "stripe")
-        .is("stock_restored_at", null)
-        .lte("created_at", unpaidOrderCutoff),
+        .select("order_id, approved_refund_amount, approved_delivery_refund_amount, created_at, updated_at, refunded_at"),
     ]);
   const financialOrders = (financialOrdersResult.data ?? []) as FinancialOrderRow[];
   const returnCases = (returnLossResult.data ?? []) as FinancialReturnCaseRow[];
-
+  const customerReturns = getDashboardCustomerReturns(financialOrders, returnCases);
   return {
-    financials: getFinancialDashboardSummary(financialOrders, returnCases),
+    financials: getFinancialDashboardSummary(financialOrders, customerReturns),
     unregisteredActivity: getUnregisteredActivityDashboardSummary(
       financialOrders,
-      returnCases,
+      customerReturns,
     ),
     openReturnCasesCount: openReturnCasesResult.count ?? 0,
-    staleUnpaidOrdersCount: staleUnpaidOrdersResult.count ?? 0,
-    lowStockProducts: (lowStockResult.data ?? []) as Pick<
-      ProductRow,
-      "sku" | "name" | "stock_quantity"
-    >[],
-    recentEvents: (recentEventsResult.data ?? []) as OrderEventRow[],
+    missingEmails: financialOrders.filter(order =>
+      order.status === "paid" && order.delivery_method === "pdf" &&
+      !order.customer_email_sent_at && !order.refunded_at &&
+      Date.parse(order.paid_at ?? order.updated_at) <= Date.now() - 5 * 60_000
+    ),
+    incompleteBooks: books.filter(book=>book.isActive!==false && !canBuyBook(book)),
   };
 }
 
-function getFinancialDashboardSummary(
-  orders: FinancialOrderRow[],
-  returnCases: FinancialReturnCaseRow[],
-) {
-  const profitOrders = orders.filter((order) =>
-    ["paid", "shipped"].includes(order.status),
-  );
-  const salesTotal = money(
-    profitOrders.reduce((total, order) => {
-      return (
-        total +
-        order.order_items.reduce(
-          (itemsTotal, item) => itemsTotal + Number(item.line_total),
-          0,
-        )
-      );
-    }, 0),
-  );
-  const purchaseCostTotal = money(
-    profitOrders.reduce((total, order) => {
-      return (
-        total +
-        order.order_items.reduce(
-          (itemsTotal, item) => itemsTotal + getOrderItemPurchaseTotal(item),
-          0,
-        )
-      );
-    }, 0),
-  );
-  const customerRefundLoss = money(
-    returnCases.reduce(
-      (total, returnCase) => total + Number(returnCase.approved_refund_amount),
-      0,
-    ),
-  );
-  const inventoryLoss = money(
-    returnCases.reduce((total, returnCase) => {
-      return (
-        total +
-        returnCase.return_case_items
-          .filter((item) => item.return_condition === "unsellable")
-          .reduce(
-            (itemsTotal, item) => itemsTotal + getReturnItemPurchaseLoss(item),
-            0,
-          )
-      );
-    }, 0),
-  );
-
-  return {
-    customerRefundLoss,
-    inventoryLoss,
-    netProfit: money(salesTotal - purchaseCostTotal),
-    purchaseCostTotal,
-    salesTotal,
-    totalLoss: money(customerRefundLoss + inventoryLoss),
-    transactionCount: profitOrders.length,
-  };
+function getFinancialDashboardSummary(orders: FinancialOrderRow[], returns: DashboardCustomerReturn[]) {
+  const paid = orders.filter(isDashboardRevenueOrder);
+  const refunds = new Map<string, number>();
+  for (const record of returns) {
+    refunds.set(record.orderId, (refunds.get(record.orderId) ?? 0) + record.amount);
+  }
+  const daily: Record<string, { cents: number; count: number }> = {};
+  for (const order of paid) {
+    const day = getWarsawDateKey(new Date(order.paid_at ?? order.created_at));
+    const bucket = daily[day] ??= { cents: 0, count: 0 };
+    const refunded = Math.max(Number(order.refund_total ?? 0), refunds.get(order.id) ?? 0);
+    bucket.cents += Math.round(Math.max(0, Number(order.total) - refunded) * 100);
+    bucket.count++;
+  }
+  return daily;
 }
 
 function getUnregisteredActivityDashboardSummary(
   orders: FinancialOrderRow[],
-  returnCases: FinancialReturnCaseRow[],
+  customerReturns: DashboardCustomerReturn[],
 ) {
-  const customerReturns = getDashboardCustomerReturns(orders, returnCases);
   const today = getWarsawDateKey(new Date());
-  const currentMonth = today.slice(0, 7);
   const currentQuarter = getDatePeriod(`${today}T00:00:00.000Z`, "quarter");
-  const monthRevenue =
-    getDashboardPeriodNetRevenueBuckets(orders, customerReturns, "month").get(
-      currentMonth,
-    ) ?? 0;
   const quarterRevenue =
     getDashboardPeriodNetRevenueBuckets(orders, customerReturns, "quarter").get(
       currentQuarter,
@@ -1568,7 +811,7 @@ function getUnregisteredActivityDashboardSummary(
   const remaining = Math.max(0, quarterLimit - quarterRevenue);
 
   return {
-    monthRevenue,
+    today,
     quarterLimit,
     quarterRevenue,
     remaining,
@@ -1580,7 +823,7 @@ function getUnregisteredActivityDashboardSummary(
           ? "Limit kwartalny został przekroczony. Sprawdź obowiązek rejestracji działalności."
           : usageRatio >= limitWarningRatio
             ? "Zbliżasz się do limitu kwartalnego działalności nierejestrowanej."
-            : "Limit kwartalny jest pod kontrolą.",
+          : null,
   };
 }
 
@@ -1598,7 +841,7 @@ function getDashboardCustomerReturns(
   }));
   const directOrderRefunds = orders
     .filter(
-      (order) => order.stripe_refund_id && !returnCaseOrderIds.has(order.id),
+      (order) => (order.stripe_refund_id || order.refunded_at || Number(order.refund_total) > 0) && !returnCaseOrderIds.has(order.id),
     )
     .map((order) => ({
       amount: getDashboardOrderRefundAmount(order),
@@ -1701,7 +944,7 @@ function AdminOrdersPagination({
   pageEnd: number;
   pageStart: number;
   q: string;
-  status: OrderStatus | null;
+  status: OrderFilter;
   totalOrders: number;
   totalPages: number;
 }) {
@@ -1829,7 +1072,7 @@ function StatusFilterLink({
   return (
     <Link
       href={href}
-      scroll={false}
+      aria-current={isActive ? "page" : undefined}
       className={[
         "inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition",
         isActive
@@ -1868,63 +1111,6 @@ function getStatusDotClassName(status: OrderStatus) {
 
 function getOrderItemProductId(slug: string) {
   return getProductBySlug(slug)?.id ?? slug;
-}
-
-function getOrderItemProfit(
-  item: Pick<
-    OrderItemRow,
-    "line_total" | "purchase_total" | "quantity" | "unit_purchase_price"
-  >,
-) {
-  return money(Number(item.line_total) - getOrderItemPurchaseTotal(item));
-}
-
-function getOrderItemPurchaseTotal(
-  item: Pick<
-    OrderItemRow,
-    "purchase_total" | "quantity" | "unit_purchase_price"
-  >,
-) {
-  const purchaseTotal = Number(item.purchase_total);
-
-  if (Number.isFinite(purchaseTotal) && purchaseTotal > 0) {
-    return money(purchaseTotal);
-  }
-
-  return money(getOrderItemUnitPurchasePrice(item) * item.quantity);
-}
-
-function getReturnItemPurchaseLoss(item: FinancialReturnCaseItemRow) {
-  if (!item.order_items) {
-    return 0;
-  }
-
-  return money(getOrderItemUnitPurchasePrice(item.order_items) * item.quantity);
-}
-
-function getOrderItemUnitPurchasePrice(
-  item: Pick<
-    OrderItemRow,
-    "purchase_total" | "quantity" | "unit_purchase_price"
-  >,
-) {
-  const unitPurchasePrice = Number(item.unit_purchase_price);
-
-  if (Number.isFinite(unitPurchasePrice) && unitPurchasePrice > 0) {
-    return unitPurchasePrice;
-  }
-
-  const purchaseTotal = Number(item.purchase_total);
-
-  if (
-    Number.isFinite(purchaseTotal) &&
-    purchaseTotal > 0 &&
-    item.quantity > 0
-  ) {
-    return purchaseTotal / item.quantity;
-  }
-
-  return 0;
 }
 
 function money(value: number) {
@@ -2013,7 +1199,7 @@ function formatOrderEvent(
     payment_paid: "Płatność potwierdzona",
     payment_failed: "Płatność nieudana",
     checkout_expired: "Checkout wygasł",
-    stock_restored: "Przywrócono magazyn",
+    stock_restored: "Anulowano rezerwację",
     tracking_updated: "Zaktualizowano tracking",
     email_sent: "Wysłano e-mail",
     refund_created: "Zlecono zwrot",

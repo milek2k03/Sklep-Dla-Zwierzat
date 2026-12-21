@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { storeBrandName } from "@/lib/brand";
-import { getReturnCondition } from "@/lib/return-conditions";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
@@ -32,7 +31,10 @@ export async function GET(request: NextRequest) {
 
   if (adminSession.status === "unconfigured") {
     return NextResponse.json(
-      { error: "SUPABASE_NOT_CONFIGURED", message: "Supabase nie jest skonfigurowany." },
+      {
+        error: "SUPABASE_NOT_CONFIGURED",
+        message: "Supabase nie jest skonfigurowany.",
+      },
       { status: 503 },
     );
   }
@@ -61,17 +63,25 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: true });
   let returnCasesQuery = supabase
     .from("return_cases")
-    .select("*, orders(order_number, customer_full_name, customer_email), return_case_items(*, order_items(*))")
+    .select(
+      "*, orders(order_number, customer_full_name, customer_email), return_case_items(*, order_items(*))",
+    )
     .order("created_at", { ascending: true });
 
   if (from) {
     ordersQuery = ordersQuery.gte("created_at", `${from}T00:00:00.000Z`);
-    returnCasesQuery = returnCasesQuery.gte("created_at", `${from}T00:00:00.000Z`);
+    returnCasesQuery = returnCasesQuery.gte(
+      "created_at",
+      `${from}T00:00:00.000Z`,
+    );
   }
 
   if (to) {
     ordersQuery = ordersQuery.lte("created_at", `${to}T23:59:59.999Z`);
-    returnCasesQuery = returnCasesQuery.lte("created_at", `${to}T23:59:59.999Z`);
+    returnCasesQuery = returnCasesQuery.lte(
+      "created_at",
+      `${to}T23:59:59.999Z`,
+    );
   }
 
   const [ordersResult, returnCasesResult] = await Promise.all([
@@ -97,6 +107,10 @@ export async function GET(request: NextRequest) {
   const returnCases = (returnCasesResult.data ?? []) as ReportReturnCase[];
   const csv = buildFinancialReportCsv({ from, orders, returnCases, to });
   const filename = getExportFilename(from, to);
+  if (request.nextUrl.searchParams.get("format") === "xlsx") {
+    const { excelReport } = await import("@/lib/workbook");
+    return excelReport(csv, filename, "Wynik finansowy");
+  }
 
   return new Response(csv, {
     headers: {
@@ -130,7 +144,6 @@ function buildFinancialReportCsv({
     ["Koszt zakupu produktow", formatMoney(summary.purchaseCostTotal)],
     ["Czysty zysk", formatMoney(summary.netProfit)],
     ["Zwroty klientom", formatMoney(summary.customerRefundLoss)],
-    ["Towar poza sprzedaza", formatMoney(summary.inventoryLoss)],
     ["Straty lacznie", formatMoney(summary.totalLoss)],
     ["Zamowienia w zakresie", String(orders.length)],
     ["Zamowienia liczone do zysku", String(summary.profitOrderCount)],
@@ -185,7 +198,7 @@ function buildFinancialReportCsv({
     ],
     ...returnCases.map(getReturnCaseRow),
     [],
-    ["Zwroty - pozycje i straty magazynowe"],
+    ["Zwroty e-booków"],
     [
       "Data sprawy",
       "Numer sprawy",
@@ -193,14 +206,9 @@ function buildFinancialReportCsv({
       "Produkt slug",
       "Produkt",
       "Ilosc",
-      "Stan zwrotu",
-      "Czy strata magazynowa",
       "Cena zakupu szt.",
-      "Strata magazynowa",
       "Cena sprzedazy szt.",
       "Wartosc sprzedazy zwracanej pozycji",
-      "Powod utylizacji",
-      "Notatka stanu",
     ],
     ...returnCases.flatMap(getReturnItemRows),
   ];
@@ -236,23 +244,8 @@ function getFinancialSummary(
     ),
   );
   const customerRefundLoss = getCustomerRefundLoss(orders, returnCases);
-  const inventoryLoss = money(
-    returnCases.reduce(
-      (total, returnCase) =>
-        total +
-        returnCase.return_case_items
-          .filter((item) => getReturnCondition(item) === "unsellable")
-          .reduce(
-            (itemsTotal, item) => itemsTotal + getReturnItemPurchaseLoss(item),
-            0,
-          ),
-      0,
-    ),
-  );
-
   return {
     customerRefundLoss,
-    inventoryLoss,
     netProfit: money(salesTotal - purchaseCostTotal),
     orderItemCount: orders.reduce(
       (total, order) => total + order.order_items.length,
@@ -261,7 +254,7 @@ function getFinancialSummary(
     profitOrderCount: profitOrders.length,
     purchaseCostTotal,
     salesTotal,
-    totalLoss: money(customerRefundLoss + inventoryLoss),
+    totalLoss: customerRefundLoss,
   };
 }
 
@@ -391,7 +384,9 @@ function getDirectOrderProductRefundAmount(order: ReportOrder) {
     return money(refundProductsTotal);
   }
 
-  return money(Math.max(0, Number(order.subtotal) - Number(order.discount_total)));
+  return money(
+    Math.max(0, Number(order.subtotal) - Number(order.discount_total)),
+  );
 }
 
 function getDirectOrderDeliveryRefundAmount(order: ReportOrder) {
@@ -416,11 +411,18 @@ function getReturnCaseProductRefundAmount(returnCase: ReportReturnCase) {
     return money(productRefundAmount);
   }
 
-  return money(Math.max(0, Number(returnCase.approved_refund_amount) - deliveryRefundAmount));
+  return money(
+    Math.max(
+      0,
+      Number(returnCase.approved_refund_amount) - deliveryRefundAmount,
+    ),
+  );
 }
 
 function getReturnCaseDeliveryRefundAmount(returnCase: ReportReturnCase) {
-  const deliveryRefundAmount = Number(returnCase.approved_delivery_refund_amount);
+  const deliveryRefundAmount = Number(
+    returnCase.approved_delivery_refund_amount,
+  );
 
   if (Number.isFinite(deliveryRefundAmount) && deliveryRefundAmount > 0) {
     return money(deliveryRefundAmount);
@@ -447,51 +449,30 @@ function getReturnCaseItemsSalesValue(returnCase: ReportReturnCase) {
 }
 
 function getReturnItemRows(returnCase: ReportReturnCase) {
-  if (returnCase.return_case_items.length === 0) {
+  const prefix = [
+    formatDateTime(returnCase.created_at),
+    returnCase.case_number,
+    returnCase.orders?.order_number ?? "",
+  ];
+  if (!returnCase.return_case_items.length)
     return [
-      [
-        formatDateTime(returnCase.created_at),
-        returnCase.case_number,
-        returnCase.orders?.order_number ?? "",
-        "",
-        "",
-        "0",
-        "",
-        "nie",
-        formatMoney(0),
-        formatMoney(0),
-        formatMoney(0),
-        formatMoney(0),
-        "",
-        "",
-      ],
+      [...prefix, "", "", "0", formatMoney(0), formatMoney(0), formatMoney(0)],
     ];
-  }
-
-  return returnCase.return_case_items.map((item) => {
-    const isInventoryLoss = getReturnCondition(item) === "unsellable";
-
-    return [
-      formatDateTime(returnCase.created_at),
-      returnCase.case_number,
-      returnCase.orders?.order_number ?? "",
-      item.product_slug,
-      item.product_name,
-      String(item.quantity),
-      getReturnCondition(item),
-      isInventoryLoss ? "tak" : "nie",
-      formatMoney(getOrderItemUnitPurchasePrice(item.order_items)),
-      formatMoney(isInventoryLoss ? getReturnItemPurchaseLoss(item) : 0),
-      formatMoney(getOrderItemUnitPrice(item.order_items)),
-      formatMoney(getReturnItemSalesValue(item)),
-      item.disposal_reason ?? "",
-      item.condition_note ?? "",
-    ];
-  });
+  return returnCase.return_case_items.map((item) => [
+    ...prefix,
+    item.product_slug,
+    item.product_name,
+    String(item.quantity),
+    formatMoney(getOrderItemUnitPurchasePrice(item.order_items)),
+    formatMoney(getOrderItemUnitPrice(item.order_items)),
+    formatMoney(getReturnItemSalesValue(item)),
+  ]);
 }
 
 function isProfitOrder(order: Pick<OrderRow, "status">) {
-  return profitStatuses.includes(order.status as (typeof profitStatuses)[number]);
+  return profitStatuses.includes(
+    order.status as (typeof profitStatuses)[number],
+  );
 }
 
 function getPaymentMethodLabel(
@@ -515,10 +496,6 @@ function getPaymentMethodLabel(
   return order.stripe_payment_method_type
     ? `inne (${order.stripe_payment_method_type})`
     : "inne";
-}
-
-function getReturnItemPurchaseLoss(item: ReportReturnCaseItem) {
-  return money(getOrderItemUnitPurchasePrice(item.order_items) * item.quantity);
 }
 
 function getReturnItemSalesValue(item: ReportReturnCaseItem) {
@@ -600,7 +577,11 @@ function formatCsvRow(values: string[]) {
 }
 
 function escapeCsvValue(value: string) {
-  const escapedValue = value.replaceAll('"', '""');
+  const safe =
+    /^\s*[=+@-]/.test(value) && !/^-?\d+([,.]\d+)?$/.test(value)
+      ? String.fromCharCode(39) + value
+      : value;
+  const escapedValue = safe.replaceAll('"', '""');
 
   return `"${escapedValue}"`;
 }
@@ -636,5 +617,5 @@ function normalizeDateParam(value: string | null) {
 function getExportFilename(from: string | null, to: string | null) {
   const suffix = from || to ? `${from ?? "start"}_${to ?? "koniec"}` : "all";
 
-  return `pawly-raport-zyskow-strat-${suffix}.csv`;
+  return `szczypta-raport-zyskow-strat-${suffix}.csv`;
 }

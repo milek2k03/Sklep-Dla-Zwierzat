@@ -143,9 +143,7 @@ async function expireStripeCheckoutSession(
   }
 
   const stripe = getStripeClient();
-  let session: Awaited<
-    ReturnType<typeof stripe.checkout.sessions.retrieve>
-  >;
+  let session: Awaited<ReturnType<typeof stripe.checkout.sessions.retrieve>>;
 
   try {
     session = await stripe.checkout.sessions.retrieve(
@@ -216,10 +214,7 @@ async function cancelOrderAndRestoreStock(
     .single();
 
   if (error || !data) {
-    console.error(
-      `Failed to cancel unpaid order ${order.order_number}`,
-      error,
-    );
+    console.error(`Failed to cancel unpaid order ${order.order_number}`, error);
 
     if (notifyOnError) {
       await notifyAdminError({
@@ -239,8 +234,7 @@ async function cancelOrderAndRestoreStock(
     from_status: order.status,
     to_status: "cancelled",
     actor_type: "system",
-    message:
-      "Zamówienie nie zostało opłacone w ciągu 15 minut. Anulowano je i przywrócono stan magazynowy.",
+    message: "Zamówienie nie zostało opłacone w ciągu 15 minut. Anulowano je.",
     metadata: {
       checkoutSessionId: order.stripe_checkout_session_id,
       reason: "unpaid_timeout",

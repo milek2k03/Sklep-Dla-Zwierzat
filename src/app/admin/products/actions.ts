@@ -1,4 +1,10 @@
 "use server";
+import { localMode } from "@/lib/local-admin";
+import { privateFolder, folder } from "@/lib/local-books";
+import { mkdir, writeFile, rename } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import { getAdminProducts } from "@/lib/products";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -12,7 +18,9 @@ import type { Database } from "@/types/supabase";
 
 type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
 type ProductUpdate = Database["public"]["Tables"]["products"]["Update"];
-type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+type SupabaseServerClient = Awaited<
+  ReturnType<typeof createSupabaseServerClient>
+>;
 const MAX_PRODUCT_IMAGES = 5;
 const MAX_PRODUCT_IMAGE_SIZE = 2 * 1024 * 1024;
 const PRODUCT_SKU_LENGTH = 10;
@@ -26,7 +34,11 @@ export async function createProductAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   let lastErrorMessage = "";
 
-  for (let attempt = 0; attempt < PRODUCT_SKU_MAX_GENERATION_ATTEMPTS; attempt += 1) {
+  for (
+    let attempt = 0;
+    attempt < PRODUCT_SKU_MAX_GENERATION_ATTEMPTS;
+    attempt += 1
+  ) {
     product.sku = await createUniqueProductSku(supabase);
     const { error } = await supabase.from("products").insert(product);
 
@@ -150,21 +162,56 @@ export async function importProductsAction(formData: FormData) {
   const file = formData.get("productsFile");
 
   if (!(file instanceof File) || file.size === 0) {
-    redirect("/admin/products?error=Nie wybrano pliku CSV.");
+    redirect("/admin/products?error=Nie wybrano pliku CSV lub XLSX.");
   }
 
-  const rows = parseCsv(await file.text());
-  const products = rows.map(parseImportedProduct).filter(Boolean) as ProductInsert[];
+  let products: ProductInsert[];
+  try {
+    const rows = file.name.toLowerCase().endsWith(".xlsx")
+      ? await (await import("@/lib/workbook")).productRows(file)
+      : parseCsv(await file.text());
+    const current = await getAdminProducts();
+    products = rows.map((row) => {
+      const item = parseImportedProduct(row);
+      if (!item || item.price < 0 || !item.slug)
+        throw Error("Sprawdź nazwę, kategorię i cenę każdego produktu.");
+      const old = current.find(
+        (b) => b.id === item.sku || (!item.sku && b.slug === item.slug),
+      );
+      if (old) {
+        if (item.slug !== old.slug)
+          throw Error("Nie zmieniaj identyfikatora URL istniejącego e-booka.");
+        item.sku = old.id;
+        if (old.imageUrls?.length) {
+          item.image_urls = [
+            item.image_url || old.imageUrls[0],
+            ...old.imageUrls.slice(1),
+          ];
+          item.image_url = item.image_urls[0];
+        }
+      } else if (item.sku && !item.sku.startsWith("SC-"))
+        item.sku = "SC-" + item.sku;
+      if (!localMode() && !old) item.is_active = false;
+      return item;
+    });
+  } catch (error) {
+    redirect(
+      "/admin/products?error=" + encodeURIComponent(getErrorMessage(error)),
+    );
+  }
 
   if (products.length === 0) {
-    redirect("/admin/products?error=Nie znaleziono poprawnych produktów w pliku.");
+    redirect(
+      "/admin/products?error=Nie znaleziono poprawnych produktów w pliku.",
+    );
   }
 
   const categories = [...new Set(products.map((product) => product.category))];
   const supabase = await createSupabaseServerClient();
-  await supabase
-    .from("product_categories")
-    .upsert(categories.map((name) => ({ name })), { onConflict: "name" });
+  await supabase.from("product_categories").upsert(
+    categories.map((name) => ({ name })),
+    { onConflict: "name" },
+  );
 
   const productsWithSku = products.filter((product) => product.sku);
   const productsWithoutSku = products.filter((product) => !product.sku);
@@ -190,7 +237,9 @@ export async function importProductsAction(formData: FormData) {
       product.sku = await createUniqueProductSku(supabase, reservedSkus);
     }
 
-    const { error } = await supabase.from("products").insert(productsWithoutSku);
+    const { error } = await supabase
+      .from("products")
+      .insert(productsWithoutSku);
 
     if (error) {
       redirect(`/admin/products?error=${encodeURIComponent(error.message)}`);
@@ -240,7 +289,6 @@ async function parseProductForm(formData: FormData): Promise<ProductInsert> {
     features: getFeatures(formData),
     is_active: formData.get("isActive") === "on",
     is_bundle: formData.get("isBundle") === "on",
-    stock_quantity: getRequiredInteger(formData, "stockQuantity"),
   };
 
   validateProductPrices({
@@ -254,6 +302,49 @@ async function parseProductForm(formData: FormData): Promise<ProductInsert> {
     product.image_urls = imageUrls;
   }
 
+  const file = formData.get("ebook");
+  if (localMode()) {
+    if (!/^[a-z0-9-]+$/.test(slug)) throw Error("Nieprawidłowy adres e-booka.");
+    const all = await getAdminProducts();
+    if (all.some((b) => b.slug === slug && b.id !== sku))
+      throw Error("Ten adres jest zajęty.");
+    if (sku && all.some((b) => b.id === sku && b.slug !== slug))
+      throw Error("Adres istniejącego PDF jest stały.");
+    if (file instanceof File && file.size) {
+      const bytes = Buffer.from(await file.arrayBuffer());
+      if (
+        bytes.subarray(0, 5).toString() !== "%PDF-" ||
+        !bytes.subarray(-2048).includes("%%EOF")
+      )
+        throw Error("Niepoprawny PDF");
+      await mkdir(folder, { recursive: true });
+      const dest = path.join(privateFolder, slug + ".pdf");
+      await writeFile(dest + ".tmp", bytes);
+      await rename(dest + ".tmp", dest);
+    }
+    return product;
+  }
+  if (file instanceof File && file.size) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (
+      bytes.subarray(0, 5).toString() !== "%PDF-" ||
+      !bytes.subarray(-2048).includes("%%EOF")
+    )
+      throw Error("Niepoprawny PDF");
+    const storage = createSupabaseServiceClient().storage.from("ebooks");
+    const { error } = await storage.upload(slug + ".pdf", bytes, {
+      contentType: "application/pdf",
+      upsert: !!sku,
+    });
+    if (error) throw error;
+  }
+  if (product.is_active) {
+    const { data } = await createSupabaseServiceClient()
+      .storage.from("ebooks")
+      .exists(slug + ".pdf");
+    if (!data || !imageUrls.length || !price)
+      throw Error("Dodaj PDF, okładkę i cenę.");
+  }
   return product;
 }
 
@@ -261,7 +352,9 @@ async function parseProductFormOrRedirect(formData: FormData) {
   try {
     return await parseProductForm(formData);
   } catch (error) {
-    redirect(`/admin/products?error=${encodeURIComponent(getErrorMessage(error))}`);
+    redirect(
+      `/admin/products?error=${encodeURIComponent(getErrorMessage(error))}`,
+    );
   }
 }
 
@@ -285,6 +378,25 @@ async function uploadProductImages(values: FormDataEntryValue[]) {
     throw new Error("Możesz wgrać maksymalnie 5 zdjęć produktu.");
   }
 
+  if (localMode()) {
+    await mkdir(folder, { recursive: true });
+    return Promise.all(
+      files.map(async (file) => {
+        const id = crypto.randomUUID() + ".webp";
+        const image = sharp(Buffer.from(await file.arrayBuffer()), {
+          limitInputPixels: 45000000,
+        });
+        if (!["webp", "jpeg", "png"].includes((await image.metadata()).format))
+          throw Error("Niepoprawny obraz");
+        await image
+          .rotate()
+          .resize({ width: 1800, withoutEnlargement: true })
+          .webp({ quality: 92 })
+          .toFile(path.join(folder, id));
+        return "/api/cms/" + id;
+      }),
+    );
+  }
   const supabase = createSupabaseServiceClient();
   const imageUrls: string[] = [];
 
@@ -331,7 +443,11 @@ function getExistingImageUrls(formData: FormData) {
 function parseImportedProduct(row: Record<string, unknown>) {
   const name = getImportedString(row, ["name", "nazwa", "product_name"]);
   const price = getImportedNumber(row, ["price", "cena"]);
-  const category = getImportedString(row, ["category", "kategoria", "kolekcja"]);
+  const category = getImportedString(row, [
+    "category",
+    "kategoria",
+    "kolekcja",
+  ]);
 
   if (!name || price === null || !category) {
     return null;
@@ -354,7 +470,8 @@ function parseImportedProduct(row: Record<string, unknown>) {
       "cost",
     ]) ?? 0;
 
-  const imageUrl = getImportedString(row, ["image_url", "zdjecie", "image"]) || null;
+  const imageUrl =
+    getImportedString(row, ["image_url", "zdjecie", "image"]) || null;
 
   const product = {
     ...(sku ? { sku: sku.toUpperCase() } : {}),
@@ -373,7 +490,6 @@ function parseImportedProduct(row: Record<string, unknown>) {
     image_urls: imageUrl ? [imageUrl] : [],
     is_active: getImportedBoolean(row, ["is_active", "aktywny"], true),
     is_bundle: getImportedBoolean(row, ["is_bundle", "zestaw"], false),
-    stock_quantity: getImportedInteger(row, ["stock", "stan", "stock_quantity"]) ?? 0,
   } satisfies ProductInsert;
 
   validateProductPrices({
@@ -461,22 +577,6 @@ function getOptionalNumber(formData: FormData, key: string) {
   return Math.round(numberValue * 100) / 100;
 }
 
-function getOptionalInteger(formData: FormData, key: string) {
-  const value = getOptionalNumber(formData, key);
-
-  return value === null ? null : Math.max(0, Math.floor(value));
-}
-
-function getRequiredInteger(formData: FormData, key: string) {
-  const value = getOptionalInteger(formData, key);
-
-  if (value === null) {
-    throw new Error(`Pole ${key} musi być liczbą całkowitą.`);
-  }
-
-  return value;
-}
-
 function getFeatures(formData: FormData) {
   return splitFeatures(getOptionalString(formData, "features"));
 }
@@ -502,8 +602,12 @@ async function createUniqueProductSku(
   supabase: SupabaseServerClient,
   reservedSkus = new Set<string>(),
 ) {
-  for (let attempt = 0; attempt < PRODUCT_SKU_MAX_GENERATION_ATTEMPTS; attempt += 1) {
-    const sku = createRandomProductSku();
+  for (
+    let attempt = 0;
+    attempt < PRODUCT_SKU_MAX_GENERATION_ATTEMPTS;
+    attempt += 1
+  ) {
+    const sku = "SC-" + createRandomProductSku();
 
     if (reservedSkus.has(sku)) {
       continue;
@@ -546,7 +650,10 @@ function isProductSkuCollision(error: { code?: string; message?: string }) {
 
 function getImportedString(row: Record<string, unknown>, keys: string[]) {
   const normalizedRow = Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [key.trim().toLowerCase(), value]),
+    Object.entries(row).map(([key, value]) => [
+      key.trim().toLowerCase(),
+      value,
+    ]),
   );
   const value = keys
     .map((key) => normalizedRow[key.toLowerCase()])
@@ -564,7 +671,9 @@ function getImportedNumber(row: Record<string, unknown>, keys: string[]) {
 
   const numberValue = Number(value);
 
-  return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : null;
+  return Number.isFinite(numberValue)
+    ? Math.round(numberValue * 100) / 100
+    : null;
 }
 
 function getImportedInteger(row: Record<string, unknown>, keys: string[]) {

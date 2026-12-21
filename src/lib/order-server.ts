@@ -1,22 +1,13 @@
 import { z } from "zod";
-import {
-  formatDeliveryAddress,
-  isPolishPostalCode,
-  normalizePolishPostalCode,
-  DELIVERY_COUNTRY,
-} from "@/lib/address";
-import {
-  deliveryMethodValues,
-  getDeliveryCost,
-} from "@/lib/delivery";
+
 import {
   applyDiscountToItems,
   normalizeDiscountCode,
   type DiscountCodeRow,
 } from "@/lib/discounts";
-import { getAvailableStock } from "@/lib/inventory";
+import { getCartLimit } from "@/lib/inventory";
 import { getProductBySlug, products } from "@/lib/products";
-import type { CartItem, DeliveryMethod } from "@/types/cart";
+import type { CartItem } from "@/types/cart";
 import type { LocalOrder } from "@/types/order";
 import type { Product } from "@/types/product";
 
@@ -24,12 +15,6 @@ export const orderRequestSchema = z
   .object({
     fullName: z.string().min(3).max(120),
     email: z.string().email().max(180),
-    phone: z.string().min(7).max(40).regex(/^[0-9+\-\s()]+$/),
-    deliveryMethod: z.enum(deliveryMethodValues),
-    city: z.string().max(100).optional(),
-    street: z.string().max(140).optional(),
-    buildingNumber: z.string().max(40).optional(),
-    postalCode: z.string().max(12).optional(),
     notes: z.string().max(1000).optional(),
     discountCode: z.string().max(40).optional(),
     conversion: z
@@ -45,42 +30,16 @@ export const orderRequestSchema = z
       .array(
         z.object({
           slug: z.string().min(1).max(120),
-          quantity: z.number().int().min(1).max(99),
+          quantity: z.number().int().min(1).max(1),
         }),
       )
       .min(1)
       .max(50),
   })
-  .superRefine((data, context) => {
-    const requiredAddressFields = [
-      ["city", data.city, "Miejscowość jest wymagana."],
-      ["street", data.street, "Ulica jest wymagana."],
-      [
-        "buildingNumber",
-        data.buildingNumber,
-        "Numer domu / mieszkania jest wymagany.",
-      ],
-      ["postalCode", data.postalCode, "Kod pocztowy jest wymagany."],
-    ] as const;
-
-    requiredAddressFields.forEach(([field, value, message]) => {
-      if (!value?.trim()) {
-        context.addIssue({
-          code: "custom",
-          path: [field],
-          message,
-        });
-      }
-    });
-
-    if (data.postalCode?.trim() && !isPolishPostalCode(data.postalCode)) {
-      context.addIssue({
-        code: "custom",
-        path: ["postalCode"],
-        message: "Podaj kod pocztowy w formacie 00-000.",
-      });
-    }
-  });
+  .refine(
+    (data) =>
+      new Set(data.items.map((item) => item.slug)).size === data.items.length,
+  );
 
 export type OrderRequest = z.infer<typeof orderRequestSchema>;
 
@@ -120,10 +79,12 @@ export function buildVerifiedOrder(
   const missingSlugs = new Set<string>();
   const items = input.items.reduce<CartItem[]>((acc, requestedItem) => {
     const product =
-      productCatalog.find((catalogProduct) => catalogProduct.slug === requestedItem.slug) ??
+      productCatalog.find(
+        (catalogProduct) => catalogProduct.slug === requestedItem.slug,
+      ) ??
       (canUseStaticFallback ? getProductBySlug(requestedItem.slug) : undefined);
 
-    if (!product) {
+    if (!product || product.price <= 0) {
       missingSlugs.add(requestedItem.slug);
       return acc;
     }
@@ -155,7 +116,7 @@ export function buildVerifiedOrder(
     .map((item) => ({
       slug: item.product.slug,
       requested: item.quantity,
-      available: getAvailableStock(item.product),
+      available: getCartLimit(item.product),
     }))
     .filter((item) => item.requested > item.available);
 
@@ -174,40 +135,23 @@ export function buildVerifiedOrder(
     : null;
   const discountTotal = appliedDiscount?.total ?? 0;
   const discountedSubtotal = roundMoney(Math.max(0, subtotal - discountTotal));
-  const deliveryCost = getDeliveryCost(input.deliveryMethod, discountedSubtotal);
-  const total = roundMoney(discountedSubtotal + deliveryCost);
-  const city = input.city?.trim();
-  const street = input.street?.trim();
-  const buildingNumber = input.buildingNumber?.trim();
-  const postalCode = input.postalCode
-    ? normalizePolishPostalCode(input.postalCode)
-    : undefined;
-  const address = formatDeliveryAddress({
-    street,
-    buildingNumber,
-    postalCode,
-    city,
-  });
-
+  const total = roundMoney(discountedSubtotal);
   return {
     id: orderNumber,
     createdAt: new Date().toISOString(),
     customer: {
       fullName: input.fullName,
-      email: input.email,
-      phone: input.phone,
-      address,
-      city,
-      street,
-      buildingNumber,
-      postalCode,
-      country: DELIVERY_COUNTRY,
+      email: input.email.trim().toLowerCase(),
+      phone: "",
+      address: "",
+      country: "",
       notes: input.notes?.trim() || undefined,
     },
-    deliveryMethod: input.deliveryMethod as DeliveryMethod,
-    deliveryCost,
+    deliveryMethod: "pdf",
+    deliveryCost: 0,
     subtotal,
-    discountCode: appliedDiscount?.code ?? normalizeDiscountCode(input.discountCode),
+    discountCode:
+      appliedDiscount?.code ?? normalizeDiscountCode(input.discountCode),
     discountPercent: appliedDiscount?.percent,
     discountTotal,
     total,
@@ -218,10 +162,14 @@ export function buildVerifiedOrder(
 export function createOrderNumber() {
   const timestampPart = Date.now().toString(36).toUpperCase();
   const randomPart = globalThis.crypto?.randomUUID
-    ? globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()
+    ? globalThis.crypto
+        .randomUUID()
+        .replaceAll("-", "")
+        .slice(0, 8)
+        .toUpperCase()
     : Math.random().toString(36).slice(2, 10).toUpperCase();
 
-  return `PAWLY-${timestampPart}-${randomPart}`;
+  return `SC-${timestampPart}-${randomPart}`;
 }
 
 function roundMoney(value: number) {

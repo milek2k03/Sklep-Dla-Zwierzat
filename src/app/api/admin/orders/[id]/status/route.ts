@@ -1,3 +1,8 @@
+import {
+  buildSystemConversionIdentity,
+  recordConversionEvent,
+} from "@/lib/conversion";
+import { localMode } from "@/lib/local-admin";
 import { NextResponse, type NextRequest } from "next/server";
 import { sendShippedOrderEmail } from "@/lib/email/order-emails";
 import { getShippingCarrierForDeliveryMethod } from "@/lib/delivery";
@@ -22,10 +27,9 @@ import {
 import { rejectCrossOriginRequest, rejectLargeRequest } from "@/lib/security";
 import type { Database } from "@/types/supabase";
 
-type ShippedOrder =
-  Database["public"]["Tables"]["orders"]["Row"] & {
-    order_items: Database["public"]["Tables"]["order_items"]["Row"][];
-  };
+type ShippedOrder = Database["public"]["Tables"]["orders"]["Row"] & {
+  order_items: Database["public"]["Tables"]["order_items"]["Row"][];
+};
 
 export async function PATCH(
   request: NextRequest,
@@ -112,7 +116,9 @@ export async function PATCH(
   const serverSupabase = await createSupabaseServerClient();
   const { data: currentOrder, error: currentOrderError } = await serverSupabase
     .from("orders")
-    .select("id, status, stock_restored_at, delivery_method")
+    .select(
+      "id, status, stock_restored_at, delivery_method, order_number, total",
+    )
     .eq("id", id)
     .single();
 
@@ -138,8 +144,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         error: "ORDER_STOCK_ALREADY_RESTORED",
-        message:
-          "To zamówienie przywróciło już magazyn. Nie zmieniaj go z anulowanego na aktywne.",
+        message: "Nie zmieniaj go z anulowanego na aktywne.",
       },
       { status: 422 },
     );
@@ -155,6 +160,11 @@ export async function PATCH(
     );
   }
 
+  if (currentOrder.delivery_method === "pdf" && status === "shipped")
+    return NextResponse.json(
+      { message: "E-book nie wymaga wysyłki." },
+      { status: 422 },
+    );
   const effectiveShippingCarrier =
     normalizedShippingCarrier ??
     getShippingCarrierForDeliveryMethod(currentOrder.delivery_method);
@@ -167,7 +177,8 @@ export async function PATCH(
       return NextResponse.json(
         {
           error: "ORDER_NOT_PAID",
-          message: "Zamówienie musi być opłacone, zanim oznaczysz je jako wysłane.",
+          message:
+            "Zamówienie musi być opłacone, zanim oznaczysz je jako wysłane.",
         },
         { status: 422 },
       );
@@ -206,12 +217,17 @@ export async function PATCH(
             .eq("id", id)
             .select("*, order_items(*)")
             .single()
-      : await supabase
-          .from("orders")
-          .update({ status })
-          .eq("id", id)
-          .select("id, status")
-          .single();
+        : await supabase
+            .from("orders")
+            .update({
+              status,
+              ...(localMode() && status === "paid"
+                ? { paid_at: new Date().toISOString() }
+                : {}),
+            })
+            .eq("id", id)
+            .select("id, status")
+            .single();
 
   if (error || !data) {
     await notifyAdminError({
@@ -240,6 +256,24 @@ export async function PATCH(
     await sendShippedOrderEmailAndMark(data as ShippedOrder);
   }
 
+  if (localMode() && status === "paid" && currentOrder.status !== "paid") {
+    const { data: event } = await supabase
+      .from("conversion_events")
+      .select("*")
+      .eq("order_number", currentOrder.order_number)
+      .eq("event_type", "order_created")
+      .maybeSingle();
+    await recordConversionEvent({
+      ...(event
+        ? { visitor_id: event.visitor_id, session_id: event.session_id }
+        : buildSystemConversionIdentity(currentOrder.order_number)),
+      event_type: "order_paid",
+      order_id: id,
+      order_number: currentOrder.order_number,
+      amount: currentOrder.total,
+      quantity: event?.quantity ?? 1,
+    });
+  }
   await recordAdminOrderEvent({
     orderId: id,
     fromStatus: currentOrder.status,

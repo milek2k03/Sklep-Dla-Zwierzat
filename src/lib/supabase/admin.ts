@@ -1,8 +1,16 @@
+import { headers } from "next/headers";
+import { localMode } from "@/lib/local-admin";
+import { adminEmail, localRequest } from "@/lib/local-auth";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { hasSupabaseBrowserEnv } from "@/lib/supabase/env";
 
 export const getAdminSession = cache(async () => {
+  if (localMode()) {
+    const email = localRequest(await headers()) ? await adminEmail() : null;
+    if (email) return { status: "admin" as const, userId: "local", email };
+    return { status: "unauthenticated" as const, userId: null, email: null };
+  }
   if (!hasSupabaseBrowserEnv()) {
     return {
       status: "unconfigured" as const,

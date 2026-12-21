@@ -1,166 +1,31 @@
 import type { Product } from "@/types/product";
 import { productCategories } from "@/lib/product-categories";
 import { hasSupabaseBrowserEnv } from "@/lib/supabase/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseServerClient,
+  createSupabaseServiceClient,
+} from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
 
 export { productCategories };
 
-export const products: Product[] = [
-  {
-    id: "PWL-BND-SPACER-DOG",
-    slug: "zestaw-spacer-premium-dla-psa",
-    name: "Zestaw Spacer Premium dla psa",
-    price: 129.99,
-    purchasePrice: 74.99,
-    compareAtPrice: 169.99,
-    category: "Zestawy",
-    rating: 0,
-    reviewCount: 0,
-    description: "Saszetka, miska i etui na woreczki w jednym zestawie na spacer.",
-    tag: "Bestseller",
-    stockQuantity: 12,
-    features: [
-      "saszetka na smaczki",
-      "składana miska silikonowa",
-      "etui na woreczki",
-      "na spacer i krótki wyjazd",
-    ],
-  },
-  {
-    id: "PWL-BND-AUTO-DOG",
-    slug: "zestaw-czyste-auto-dla-psa",
-    name: "Zestaw Czyste Auto dla psa",
-    price: 149.99,
-    purchasePrice: 84.99,
-    category: "Auto",
-    rating: 0,
-    reviewCount: 0,
-    description: "Akcesoria do podróży samochodem z psem i łatwiejszego sprzątania auta.",
-    stockQuantity: 8,
-    features: [
-      "pokrowiec do auta",
-      "mniej sierści i piasku na siedzeniach",
-      "łatwiejsze sprzątanie po podróży",
-    ],
-  },
-  {
-    id: "PWL-HOME-BOWL-MAT",
-    slug: "mata-pod-miski-dla-psa-lub-kota",
-    name: "Mata pod miski dla psa lub kota",
-    price: 59.99,
-    purchasePrice: 21.99,
-    category: "Dom",
-    rating: 0,
-    reviewCount: 0,
-    description: "Mata pod miski, która chroni podłogę przed wodą i karmą.",
-    stockQuantity: 15,
-    features: [
-      "chroni podłogę",
-      "łatwe czyszczenie",
-      "prosty wygląd",
-    ],
-  },
-  {
-    id: "PWL-TRAVEL-FOLD-BOWL",
-    slug: "skladana-miska-silikonowa",
-    name: "Składana miska silikonowa",
-    price: 39.99,
-    purchasePrice: 16.99,
-    category: "Spacer i podróż",
-    rating: 0,
-    reviewCount: 0,
-    description: "Składana miska na wodę lub karmę, dobra na spacer i wyjazd.",
-    stockQuantity: 1,
-    features: [
-      "składana konstrukcja",
-      "łatwa do opłukania",
-      "na spacer, auto i wyjazd",
-    ],
-  },
-  {
-    id: "PWL-HOME-MICRO-TOWEL",
-    slug: "recznik-z-mikrofibry-dla-pupila",
-    name: "Ręcznik z mikrofibry dla pupila",
-    price: 39.99,
-    purchasePrice: 15.99,
-    category: "Dom",
-    rating: 0,
-    reviewCount: 0,
-    description: "Ręcznik z mikrofibry do osuszenia psa lub kota po spacerze i kąpieli.",
-    stockQuantity: 7,
-    features: [
-      "szybko chłonie wilgoć",
-      "miękki dla sierści",
-      "zajmuje mało miejsca",
-    ],
-  },
-  {
-    id: "PWL-TRAVEL-PET-ORGANIZER",
-    slug: "organizer-na-akcesoria-pupila",
-    name: "Organizer na akcesoria pupila",
-    price: 69.99,
-    purchasePrice: 29.99,
-    category: "Spacer i podróż",
-    rating: 0,
-    reviewCount: 0,
-    description: "Organizer na smycz, woreczki, przysmaki i drobne akcesoria.",
-    stockQuantity: 10,
-    features: [
-      "miejsce na spacerowe akcesoria",
-      "łatwy dostęp w domu i aucie",
-      "porządek w akcesoriach",
-    ],
-  },
-  {
-    id: "PWL-ACC-PET-BANDANA",
-    slug: "bandana-dla-psa-lub-kota",
-    name: "Bandana dla psa lub kota",
-    price: 24.99,
-    purchasePrice: 7.99,
-    category: "Dla psa",
-    rating: 0,
-    reviewCount: 0,
-    description: "Lekka bandana dla psa lub kota, dobra na spacer i do zdjęć.",
-    stockQuantity: 18,
-    features: [
-      "lekki materiał",
-      "prosty sposób zapięcia",
-      "na spacer i zdjęcia",
-    ],
-  },
-  {
-    id: "PWL-BND-CAT-HOME",
-    slug: "zestaw-domowy-dla-kota",
-    name: "Zestaw Domowy dla kota",
-    price: 119.99,
-    purchasePrice: 62.99,
-    category: "Dla kota",
-    rating: 0,
-    reviewCount: 0,
-    description: "Mata, ręcznik i organizer w jednym zestawie dla kota.",
-    tag: "Nowość",
-    stockQuantity: 9,
-    features: [
-      "mata pod miski",
-      "ręcznik z mikrofibry",
-      "organizer na drobiazgi",
-      "zestaw do domu",
-    ],
-  },
-];
-
+import { readBooks } from "./local-books";
+import { products } from "./book-seed";
+export { products };
+import { localMode } from "./local-admin";
 export const bestsellerProducts = products.slice(0, 6);
 
 export const featuredProduct =
-  products.find((product) => product.slug === "zestaw-spacer-premium-dla-psa") ??
-  products[0];
+  products.find((product) => product.slug === "na-co-dzien") ?? products[0];
 
 export function getProductBySlug(slug: string) {
   return products.find((product) => product.slug === slug);
 }
 
-type ProductRow = Database["public"]["Tables"]["products"]["Row"];
+type ProductRow = Omit<
+  Database["public"]["Tables"]["products"]["Row"],
+  "purchase_price" | "stock_quantity" | "updated_at" | "created_at"
+> & { purchase_price?: number | null };
 type ProductMapOptions = {
   includePurchasePrice?: boolean;
 };
@@ -189,7 +54,7 @@ function mapProductRow(row: ProductRow, options?: ProductMapOptions): Product {
     features: row.features,
     isActive: row.is_active,
     isBundle: row.is_bundle,
-    stockQuantity: row.stock_quantity,
+    hasPdf: row.is_active && row.sku.startsWith("SC-"),
     imageUrl: imageUrls[0],
     imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
   };
@@ -214,7 +79,7 @@ function getFallbackProducts(includePurchasePrice: boolean) {
 }
 
 export async function getProductCategories() {
-  if (!hasSupabaseBrowserEnv()) {
+  if (!hasSupabaseBrowserEnv() && !localMode()) {
     return productCategories;
   }
 
@@ -248,7 +113,15 @@ export async function getPublishedProducts(options?: {
   fallback?: boolean;
   includePurchasePrice?: boolean;
 }) {
-  const useFallback = options?.fallback ?? true;
+  if (localMode()) {
+    const books = (await readBooks(products)).filter(
+      (b) => b.isActive !== false,
+    );
+    return options?.includePurchasePrice
+      ? books
+      : books.map(stripPurchasePrice);
+  }
+  const useFallback = process.env.NODE_ENV !== "production" && (options?.fallback ?? true);
   const includePurchasePrice = options?.includePurchasePrice ?? false;
 
   if (!hasSupabaseBrowserEnv()) {
@@ -256,10 +129,17 @@ export async function getPublishedProducts(options?: {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
+    const supabase = includePurchasePrice
+      ? createSupabaseServiceClient()
+      : await createSupabaseServerClient();
+    const query = supabase.from("products");
+    const { data, error } = await (
+      includePurchasePrice
+        ? query.select("*")
+        : query.select(
+            "sku,slug,name,price,compare_at_price,category,rating,review_count,description,tag,features,is_active,is_bundle,image_url,image_urls",
+          )
+    )
       .eq("is_active", true)
       .order("created_at", { ascending: true });
 
@@ -267,13 +147,21 @@ export async function getPublishedProducts(options?: {
       return useFallback ? getFallbackProducts(includePurchasePrice) : [];
     }
 
-    return data.map((row) => mapProductRow(row, { includePurchasePrice }));
+    return data
+      .filter((row) => row.sku.startsWith("SC-"))
+      .map((row) => mapProductRow(row, { includePurchasePrice }));
   } catch {
     return useFallback ? getFallbackProducts(includePurchasePrice) : [];
   }
 }
 
 export async function getAdminProducts() {
+  if (localMode())
+    return (await readBooks(products)).map((b) => ({
+      ...b,
+      id: b.id.toUpperCase(),
+      purchasePrice: b.purchasePrice ?? 0,
+    }));
   if (!hasSupabaseBrowserEnv()) {
     return products;
   }
@@ -289,7 +177,9 @@ export async function getAdminProducts() {
       return products;
     }
 
-    return data.map((row) => mapProductRow(row, { includePurchasePrice: true }));
+    return data.map((row) =>
+      mapProductRow(row, { includePurchasePrice: true }),
+    );
   } catch {
     return products;
   }
@@ -311,8 +201,6 @@ export async function getFeaturedProduct() {
   const catalog = await getPublishedProducts();
 
   return (
-    catalog.find(
-      (product) => product.slug === "zestaw-spacer-premium-dla-psa",
-    ) ?? catalog[0]
+    catalog.find((product) => product.slug === "na-co-dzien") ?? catalog[0]
   );
 }

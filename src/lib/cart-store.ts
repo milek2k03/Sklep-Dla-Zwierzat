@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { useEffect, useSyncExternalStore } from "react";
 import type { CartItem, DeliveryMethod } from "@/types/cart";
 import type { Product } from "@/types/product";
-import { clampQuantityToStock, getAvailableStock } from "@/lib/inventory";
+import { clampCartQuantity, getCartLimit } from "@/lib/inventory";
 import { DEFAULT_DELIVERY_METHOD, isDeliveryMethod } from "@/lib/delivery";
 
 type AddItemResult = {
@@ -27,8 +27,8 @@ type CartState = {
   getItemsCount: () => number;
 };
 
-const cartStorageKey = "pawly-cart";
-const cartChangedEvent = "pawly-cart:changed";
+const cartStorageKey = "szczypta-cart";
+const cartChangedEvent = "szczypta-cart:changed";
 
 function normalizeQuantity(quantity: number) {
   if (!Number.isFinite(quantity)) {
@@ -45,7 +45,7 @@ export const useCartStore = create<CartState>()(
       deliveryMethod: DEFAULT_DELIVERY_METHOD,
       addItem: (product, quantity = 1) => {
         const requestedQuantity = normalizeQuantity(quantity);
-        const stock = getAvailableStock(product);
+        const stock = getCartLimit(product);
         let result: AddItemResult = {
           added: 0,
           requested: requestedQuantity,
@@ -77,7 +77,10 @@ export const useCartStore = create<CartState>()(
             return {
               items: [
                 ...state.items,
-                { product, quantity: clampQuantityToStock(product, addedQuantity) },
+                {
+                  product,
+                  quantity: clampCartQuantity(product, addedQuantity),
+                },
               ],
             };
           }
@@ -125,7 +128,7 @@ export const useCartStore = create<CartState>()(
 
               const cappedQuantity = Math.min(
                 nextQuantity,
-                getAvailableStock(item.product),
+                getCartLimit(item.product),
                 99,
               );
 

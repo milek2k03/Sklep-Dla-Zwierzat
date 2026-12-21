@@ -82,7 +82,7 @@ async function markOrderAsPaid(session: Stripe.Checkout.Session) {
   const paymentIntentId =
     typeof session.payment_intent === "string"
       ? session.payment_intent
-      : session.payment_intent?.id ?? null;
+      : (session.payment_intent?.id ?? null);
   const stripePaymentMethodType = await getStripePaymentMethodType({
     paymentIntentId,
     session,
@@ -318,8 +318,8 @@ async function cancelOrderAndRestoreStock(
     actorType: "stripe",
     message:
       eventType === "checkout.session.expired"
-        ? "Stripe Checkout wygasł. Zamówienie anulowano i przywrócono magazyn."
-        : "Płatność Stripe nie powiodła się. Zamówienie anulowano i przywrócono magazyn.",
+        ? "Stripe Checkout wygasł. Zamówienie anulowano."
+        : "Płatność Stripe nie powiodła się. Zamówienie anulowano.",
     metadata: {
       checkoutSessionId: session.id,
     },
@@ -336,10 +336,7 @@ async function recordOrderEvent({
 }: {
   actorType: "stripe" | "system";
   eventType:
-    | "payment_paid"
-    | "payment_failed"
-    | "checkout_expired"
-    | "email_sent";
+    "payment_paid" | "payment_failed" | "checkout_expired" | "email_sent";
   message: string;
   metadata?: Database["public"]["Tables"]["order_events"]["Insert"]["metadata"];
   orderId: string;

@@ -1,35 +1,25 @@
 import type { Product } from "@/types/product";
 
-export function getAvailableStock(product: Product) {
-  const stock = product.stockQuantity;
-
-  if (typeof stock !== "number" || !Number.isFinite(stock)) {
-    return 0;
-  }
-
-  return Math.max(0, Math.floor(stock));
+export function canBuyBook(book: Product) {
+  return (
+    book.isActive !== false &&
+    !!book.hasPdf &&
+    !!book.imageUrl &&
+    book.price > 0
+  );
 }
 
-export function getStockLabel(product: Product) {
-  const stock = getAvailableStock(product);
-
-  if (stock <= 0) {
-    return "Brak w magazynie";
-  }
-
-  if (stock === 1) {
-    return "Ostatnia sztuka";
-  }
-
-  if (stock < 5) {
-    return "Ostatnie sztuki";
-  }
-
-  return null;
+// One license per title in a cart. Other purchases never affect this limit.
+export function getCartLimit(product: Product) {
+  return canBuyBook(product) ? 1 : 0;
 }
 
-export function clampQuantityToStock(product: Product, quantity: number) {
-  const stock = getAvailableStock(product);
+export function getAvailabilityLabel(product: Product) {
+  return canBuyBook(product) ? null : "W przygotowaniu";
+}
+
+export function clampCartQuantity(product: Product, quantity: number) {
+  const stock = getCartLimit(product);
 
   if (stock <= 0) {
     return 0;

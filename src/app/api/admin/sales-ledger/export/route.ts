@@ -68,6 +68,10 @@ export async function GET(request: NextRequest) {
   const orders = (data ?? []) as LedgerOrder[];
   const csv = buildSalesLedgerCsv(orders);
   const filename = getExportFilename(from, to);
+  if (request.nextUrl.searchParams.get("format") === "xlsx") {
+    const { excelReport } = await import("@/lib/workbook");
+    return excelReport(csv, filename, "Sprzedaż");
+  }
 
   return new Response(csv, {
     headers: {
@@ -96,7 +100,9 @@ function buildSalesLedgerCsv(orders: LedgerOrder[]) {
   let runningTotal = 0;
   const rows = orders.map((order, index) => {
     runningTotal = money(
-      runningTotal + getRecognizedOrderRevenue(order) - getCustomerRefundAmount(order),
+      runningTotal +
+        getRecognizedOrderRevenue(order) -
+        getCustomerRefundAmount(order),
     );
 
     return [
@@ -165,10 +171,13 @@ function getCustomerRefundDeliveryAmount(order: LedgerOrder) {
 
   return money(
     order.return_cases.reduce((sum, returnCase) => {
-      const deliveryRefundAmount = Number(returnCase.approved_delivery_refund_amount);
+      const deliveryRefundAmount = Number(
+        returnCase.approved_delivery_refund_amount,
+      );
 
       return isRefundedReturnCase(returnCase)
-        ? sum + (Number.isFinite(deliveryRefundAmount) ? deliveryRefundAmount : 0)
+        ? sum +
+            (Number.isFinite(deliveryRefundAmount) ? deliveryRefundAmount : 0)
         : sum;
     }, 0),
   );
@@ -286,7 +295,11 @@ function formatCsvRow(values: string[]) {
 }
 
 function escapeCsvValue(value: string) {
-  const escapedValue = value.replaceAll('"', '""');
+  const safe =
+    /^\s*[=+@-]/.test(value) && !/^-?\d+([,.]\d+)?$/.test(value)
+      ? String.fromCharCode(39) + value
+      : value;
+  const escapedValue = safe.replaceAll('"', '""');
 
   return `"${escapedValue}"`;
 }
@@ -318,5 +331,5 @@ function normalizeDateParam(value: string | null) {
 function getExportFilename(from: string | null, to: string | null) {
   const suffix = from || to ? `${from ?? "start"}_${to ?? "koniec"}` : "all";
 
-  return `pawly-ewidencja-sprzedazy-${suffix}.csv`;
+  return `szczypta-ewidencja-sprzedazy-${suffix}.csv`;
 }

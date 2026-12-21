@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Banknote, PackageX, RotateCcw, Search, Sigma } from "lucide-react";
+import { ArrowLeft, Banknote, RotateCcw, Search, Sigma } from "lucide-react";
 import {
   closeReturnCaseAction,
   createReturnCaseAction,
@@ -10,11 +10,7 @@ import {
 import { ReturnCaseControls } from "@/components/admin/ReturnCaseControls";
 import { storeBrandName } from "@/lib/brand";
 import { formatPrice } from "@/lib/format";
-import {
-  getReturnCondition,
-  getReturnConditionLabel,
-  returnConditionBadgeClasses,
-} from "@/lib/return-conditions";
+import { getReturnCondition } from "@/lib/return-conditions";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
@@ -42,7 +38,11 @@ type ReturnCaseItemRow =
 type ReturnCaseItemWithOrderItem = ReturnCaseItemRow & {
   order_items: Pick<
     OrderItemRow,
-    "unit_price" | "line_total" | "quantity" | "unit_purchase_price" | "purchase_total"
+    | "unit_price"
+    | "line_total"
+    | "quantity"
+    | "unit_purchase_price"
+    | "purchase_total"
   > | null;
 };
 type ReturnCaseListRow = ReturnCaseRow & {
@@ -78,8 +78,8 @@ const caseTypeLabels: Record<ReturnCaseRow["case_type"], string> = {
 
 const caseStatusLabels: Record<ReturnCaseRow["status"], string> = {
   reported: "Zgłoszone",
-  awaiting_package: "Oczekuje na paczkę",
-  package_received: "Paczka odebrana",
+  awaiting_package: "Weryfikacja",
+  package_received: "Zweryfikowano",
   accepted: "Zaakceptowane",
   rejected: "Odrzucone",
   closed: "Zamknięte",
@@ -109,37 +109,42 @@ export default async function AdminReturnsPage({
     selectedOrderResult,
     searchedOrdersResult,
     existingReturnItemsResult,
-  ] =
-    await Promise.all([
-      supabase
-        .from("return_cases")
-        .select("*, orders(id, order_number, customer_full_name, customer_email, status, total, delivery_cost, payment_method, stripe_payment_intent_id), return_case_items(*, order_items(unit_price, line_total, quantity, unit_purchase_price, purchase_total))")
-        .order("created_at", { ascending: false })
-        .limit(50),
-      selectedOrderId
-        ? supabase
-            .from("orders")
-            .select("*, order_items(*)")
-            .eq("id", selectedOrderId)
-            .single()
-        : Promise.resolve({ data: null, error: null }),
-      query
-        ? supabase
-            .from("orders")
-            .select("id, order_number, customer_full_name, customer_email, status, total, created_at")
-            .or(
-              `order_number.ilike.%${query}%,customer_email.ilike.%${query}%,customer_full_name.ilike.%${query}%`,
-            )
-            .order("created_at", { ascending: false })
-            .limit(10)
-        : Promise.resolve({ data: [], error: null }),
-      selectedOrderId
-        ? supabase
-            .from("return_case_items")
-            .select("order_item_id, product_name, return_cases(case_number, status)")
-            .eq("return_cases.order_id", selectedOrderId)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+  ] = await Promise.all([
+    supabase
+      .from("return_cases")
+      .select(
+        "*, orders(id, order_number, customer_full_name, customer_email, status, total, delivery_cost, payment_method, stripe_payment_intent_id), return_case_items(*, order_items(unit_price, line_total, quantity, unit_purchase_price, purchase_total))",
+      )
+      .order("created_at", { ascending: false })
+      .limit(50),
+    selectedOrderId
+      ? supabase
+          .from("orders")
+          .select("*, order_items(*)")
+          .eq("id", selectedOrderId)
+          .single()
+      : Promise.resolve({ data: null, error: null }),
+    query
+      ? supabase
+          .from("orders")
+          .select(
+            "id, order_number, customer_full_name, customer_email, status, total, created_at",
+          )
+          .or(
+            `order_number.ilike.%${query}%,customer_email.ilike.%${query}%,customer_full_name.ilike.%${query}%`,
+          )
+          .order("created_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [], error: null }),
+    selectedOrderId
+      ? supabase
+          .from("return_case_items")
+          .select(
+            "order_item_id, product_name, return_cases(case_number, status)",
+          )
+          .eq("return_cases.order_id", selectedOrderId)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   const returnCases = (returnCasesResult.data ?? []) as ReturnCaseListRow[];
   const selectedOrder = selectedOrderResult.data as OrderWithItems | null;
   const searchedOrders = (searchedOrdersResult.data ?? []) as Pick<
@@ -152,9 +157,8 @@ export default async function AdminReturnsPage({
     | "total"
     | "created_at"
   >[];
-  const searchedOrdersWithAvailableItems = await filterOrdersWithReturnableItems(
-    searchedOrders,
-  );
+  const searchedOrdersWithAvailableItems =
+    await filterOrdersWithReturnableItems(searchedOrders);
   const existingReturnItems = (existingReturnItemsResult.data ??
     []) as ExistingReturnItem[];
   const lossSummary = getReturnLossSummary(returnCases);
@@ -179,8 +183,7 @@ export default async function AdminReturnsPage({
               Zwroty i reklamacje
             </h1>
             <p className="mt-3 text-sm leading-6 text-[#6d675f]">
-              Oddziel anulowanie przed wysyłką od zwrotów, reklamacji i wymian
-              po powrocie paczki.
+              Zarządzaj zgłoszeniami dotyczącymi e-booków i rozliczaj zwroty.
             </p>
           </div>
           <div className="rounded-lg bg-[#1f1f1f] px-4 py-3 text-white">
@@ -206,9 +209,7 @@ export default async function AdminReturnsPage({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
         <aside className="rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
-          <h2 className="text-xl font-semibold text-[#1f1f1f]">
-            Nowa sprawa
-          </h2>
+          <h2 className="text-xl font-semibold text-[#1f1f1f]">Nowa sprawa</h2>
           <p className="mt-1 text-sm leading-6 text-[#6d675f]">
             Wyszukaj zamówienie albo otwórz tę stronę z konkretnego zamówienia.
           </p>
@@ -247,16 +248,17 @@ export default async function AdminReturnsPage({
                     {order.order_number}
                   </span>
                   <span className="mt-1 block text-[#6d675f]">
-                    {order.customer_full_name} • {formatPrice(Number(order.total))}
+                    {order.customer_full_name} •{" "}
+                    {formatPrice(Number(order.total))}
                   </span>
                 </Link>
               ))}
             </div>
           ) : query ? (
             <div className="mt-4 rounded-lg border border-[#eee7db] bg-[#fffdf8] p-4 text-sm leading-6 text-[#6d675f]">
-              Nie znaleziono zamówienia z produktami dostępnymi do nowej
-              sprawy. Jeśli produkt jest już w sprawie zwrotu/reklamacji, nie
-              pojawi się tutaj ponownie.
+              Nie znaleziono zamówienia z produktami dostępnymi do nowej sprawy.
+              Jeśli produkt jest już w sprawie zwrotu/reklamacji, nie pojawi się
+              tutaj ponownie.
             </div>
           ) : null}
 
@@ -307,24 +309,19 @@ function ReturnLossSummaryCards({
       hint:
         summary.pendingCustomerRefund > 0
           ? `Potencjalnie do decyzji: ${formatPrice(summary.pendingCustomerRefund)}`
-          : "Zatwierdzone kwoty zwrotow",
+          : "Zatwierdzone kwoty zwrotów",
     },
-    {
-      icon: PackageX,
-      label: "Towar poza sprzedaza",
-      value: summary.inventoryLoss,
-      hint: "Cena zakupu produktów niewracających do sprzedaży",
-    },
+
     {
       icon: Sigma,
       label: "Razem potwierdzone straty",
       value: summary.totalConfirmedLoss,
-      hint: `${summary.lossCaseCount} spraw ze strata`,
+      hint: `${summary.lossCaseCount} spraw ze stratą`,
     },
   ];
 
   return (
-    <div className="mt-6 grid gap-3 lg:grid-cols-3">
+    <div className="mt-6 grid gap-3 lg:grid-cols-2">
       {cards.map((card) => {
         const Icon = card.icon;
 
@@ -377,7 +374,11 @@ function CreateReturnCaseForm({
 
       <label className="block">
         <span className="text-sm font-semibold text-[#1f1f1f]">Typ sprawy</span>
-        <select name="caseType" className="field-input mt-2" defaultValue="return">
+        <select
+          name="caseType"
+          className="field-input mt-2"
+          defaultValue="return"
+        >
           <option value="return">Zwrot</option>
           <option value="claim">Reklamacja</option>
           <option value="exchange">Wymiana</option>
@@ -388,15 +389,15 @@ function CreateReturnCaseForm({
         <span className="text-sm font-semibold text-[#1f1f1f]">
           Oczekiwana kwota zwrotu
         </span>
-              <input
-                name="requestedRefundAmount"
-                className="field-input mt-2"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                placeholder="0,00"
-              />
+        <input
+          name="requestedRefundAmount"
+          className="field-input mt-2"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          placeholder="0,00"
+        />
       </label>
 
       <div>
@@ -474,8 +475,6 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
   const isClosed = returnCase.status === "closed";
   const returnItemsTotal = getReturnItemsTotal(returnCase.return_case_items);
   const loss = getReturnCaseLoss(returnCase);
-  const productRefundAmount = getReturnCaseProductRefundAmount(returnCase);
-  const deliveryRefundAmount = getReturnCaseDeliveryRefundAmount(returnCase);
 
   return (
     <article className="overflow-hidden rounded-lg border border-[#eee7db] bg-white shadow-sm">
@@ -539,8 +538,8 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
             <span className="min-w-0 break-words font-semibold text-[#1f1f1f]">
               {item.product_name}
               <span className="mt-1 block text-xs font-normal text-[#6d675f]">
-                Cena szt.: {formatPrice(getReturnItemUnitPrice(item))} • Wartość:{" "}
-                {formatPrice(getReturnItemTotal(item))}
+                Cena szt.: {formatPrice(getReturnItemUnitPrice(item))} •
+                Wartość: {formatPrice(getReturnItemTotal(item))}
               </span>
               <span className="mt-1 block text-xs font-normal text-[#7a746d]">
                 Koszt zakupu: {formatPrice(getReturnItemPurchaseCost(item))}
@@ -548,13 +547,7 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
             </span>
             <span className="text-[#6d675f]">Ilość: {item.quantity}</span>
             <span className="sm:text-right">
-              <span
-                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                  returnConditionBadgeClasses[getReturnCondition(item)]
-                }`}
-              >
-                {getReturnConditionLabel(getReturnCondition(item))}
-              </span>
+              PDF
               {item.disposal_reason ? (
                 <span className="mt-1 block text-xs leading-5 text-[#7a746d]">
                   {item.disposal_reason}
@@ -565,7 +558,7 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
         ))}
       </div>
 
-      <div className="m-5 grid gap-3 md:grid-cols-3">
+      <div className="m-5 grid gap-3">
         <ReturnLossTile
           label="Zwrot klientowi"
           value={loss.customerRefundLoss}
@@ -575,23 +568,13 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
               : "Zatwierdzony refund"
           }
         />
-        <ReturnLossTile
-          label="Strata towarowa"
-          value={loss.inventoryLoss}
-          hint="Koszt zakupu, gdy nie wraca do sprzedaży"
-        />
-        <ReturnLossTile
-          label="Razem"
-          value={loss.confirmedLoss}
-          hint="Refund + strata towaru"
-        />
       </div>
 
       {isClosed ? (
         <div className="m-5 rounded-lg border border-[#cfe8d2] bg-[#ecf8ee] p-4 text-sm text-[#2f6b3f]">
           Sprawa zamknięta.{" "}
           {Number(returnCase.approved_refund_amount) > 0
-            ? `Zwrot: ${formatPrice(Number(returnCase.approved_refund_amount))} (produkty ${formatPrice(productRefundAmount)}, dostawa ${formatPrice(deliveryRefundAmount)}).`
+            ? `Zwrot: ${formatPrice(Number(returnCase.approved_refund_amount))}.`
             : "Bez zwrotu płatności."}
         </div>
       ) : (
@@ -609,7 +592,10 @@ function ReturnCaseCard({ returnCase }: { returnCase: ReturnCaseListRow }) {
             conditionNote: item.condition_note,
           }))}
           orderDeliveryCost={Number(returnCase.orders?.delivery_cost ?? 0)}
-          returnItemsTotal={returnItemsTotal}
+          returnItemsTotal={Math.min(
+            returnItemsTotal,
+            Number(returnCase.orders?.total ?? returnItemsTotal),
+          )}
           status={returnCase.status}
           updateAction={updateReturnCaseStatusAction}
         />
@@ -650,8 +636,7 @@ function getReturnLossSummary(returnCases: ReturnCaseListRow[]) {
           total.customerRefundLoss + loss.customerRefundLoss,
         ),
         inventoryLoss: money(total.inventoryLoss + loss.inventoryLoss),
-        lossCaseCount:
-          total.lossCaseCount + (loss.confirmedLoss > 0 ? 1 : 0),
+        lossCaseCount: total.lossCaseCount + (loss.confirmedLoss > 0 ? 1 : 0),
         pendingCustomerRefund: money(
           total.pendingCustomerRefund + loss.pendingCustomerRefund,
         ),
@@ -675,7 +660,9 @@ function getReturnLossSummary(returnCases: ReturnCaseListRow[]) {
 
 function getReturnCaseLoss(returnCase: ReturnCaseListRow) {
   const customerRefundLoss = money(Number(returnCase.approved_refund_amount));
-  const requestedRefundAmount = money(Number(returnCase.requested_refund_amount));
+  const requestedRefundAmount = money(
+    Number(returnCase.requested_refund_amount),
+  );
   const pendingCustomerRefund =
     returnCase.status === "closed"
       ? 0
@@ -694,36 +681,10 @@ function getReturnCaseLoss(returnCase: ReturnCaseListRow) {
   };
 }
 
-function getReturnCaseProductRefundAmount(returnCase: ReturnCaseListRow) {
-  const productRefundAmount = Number(returnCase.approved_product_refund_amount);
-  const deliveryRefundAmount = getReturnCaseDeliveryRefundAmount(returnCase);
-
-  if (Number.isFinite(productRefundAmount) && productRefundAmount > 0) {
-    return money(productRefundAmount);
-  }
-
-  return money(Math.max(0, Number(returnCase.approved_refund_amount) - deliveryRefundAmount));
-}
-
-function getReturnCaseDeliveryRefundAmount(returnCase: ReturnCaseListRow) {
-  const deliveryRefundAmount = Number(returnCase.approved_delivery_refund_amount);
-
-  if (Number.isFinite(deliveryRefundAmount) && deliveryRefundAmount > 0) {
-    return money(deliveryRefundAmount);
-  }
-
-  return returnCase.delivery_refunded
-    ? money(
-        Math.max(
-          0,
-          Number(returnCase.approved_refund_amount) - getReturnItemsTotal(returnCase.return_case_items),
-        ),
-      )
-    : 0;
-}
-
 function getReturnItemsTotal(items: ReturnCaseItemWithOrderItem[]) {
-  return money(items.reduce((total, item) => total + getReturnItemTotal(item), 0));
+  return money(
+    items.reduce((total, item) => total + getReturnItemTotal(item), 0),
+  );
 }
 
 function getReturnItemUnitPrice(item: ReturnCaseItemWithOrderItem) {

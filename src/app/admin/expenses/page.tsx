@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ArrowLeft,
-  FileSpreadsheet,
-  ReceiptText,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, ReceiptText, Trash2 } from "lucide-react";
 import { deleteExpenseAction } from "@/app/admin/expenses/actions";
 import { ExpenseForm } from "@/components/admin/ExpenseForm";
 import { storeBrandName } from "@/lib/brand";
@@ -86,14 +81,17 @@ export default async function AdminExpensesPage({
               Koszty {storeBrandName}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6d675f]">
-              Zapisuj wydatki związane ze sklepem: towar, opakowania, wysyłkę,
+              Zapisuj wydatki związane ze sklepem: przygotowanie publikacji,
               domenę, hosting, marketing i opłaty płatnicze. Zwrot od dostawcy
               albo operatora wpisuj jako korektę kosztu. Zwroty pieniędzy
               klientom są korektą przychodu w zamówieniach, nie kosztem.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:w-[360px]">
-            <MetricCard label="Ten miesiąc" value={formatPrice(currentMonthTotal)} />
+            <MetricCard
+              label="Ten miesiąc"
+              value={formatPrice(currentMonthTotal)}
+            />
             <MetricCard label="Razem w tabeli" value={formatPrice(total)} />
           </div>
         </div>
@@ -101,7 +99,9 @@ export default async function AdminExpensesPage({
 
       {saved ? (
         <div className="mt-6 rounded-lg border border-[#cfe8d2] bg-[#ecf8ee] p-4 text-sm font-semibold text-[#2f6b3f]">
-          {saved === "deleted" ? "Usunięto koszt." : "Dodano koszt do ewidencji."}
+          {saved === "deleted"
+            ? "Usunięto koszt."
+            : "Dodano koszt do ewidencji."}
         </div>
       ) : null}
 
@@ -148,7 +148,7 @@ export default async function AdminExpensesPage({
                 Brak kosztów
               </h3>
               <p className="mt-2 text-sm text-[#6d675f]">
-                Dodaj pierwszy wydatek, gdy kupisz towar, opakowania albo usługę
+                Dodaj pierwszy wydatek, gdy kupisz zdjęcia, licencje albo usługę
                 dla sklepu.
               </p>
             </div>

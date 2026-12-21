@@ -10,10 +10,9 @@ import {
 import { rejectCrossOriginRequest, rejectLargeRequest } from "@/lib/security";
 import type { Database } from "@/types/supabase";
 
-type RefundedOrder =
-  Database["public"]["Tables"]["orders"]["Row"] & {
-    order_items: Database["public"]["Tables"]["order_items"]["Row"][];
-  };
+type RefundedOrder = Database["public"]["Tables"]["orders"]["Row"] & {
+  order_items: Database["public"]["Tables"]["order_items"]["Row"][];
+};
 
 export async function POST(
   request: NextRequest,
@@ -71,7 +70,8 @@ export async function POST(
     payload = null;
   }
 
-  const reason = getStringPayloadValue(payload, "reason") ?? "Anulowanie zamówienia";
+  const reason =
+    getStringPayloadValue(payload, "reason") ?? "Anulowanie zamówienia";
   const { id } = await context.params;
   const serverSupabase = await createSupabaseServerClient();
   const { data: currentOrder, error: currentOrderError } = await serverSupabase
@@ -96,7 +96,8 @@ export async function POST(
     return NextResponse.json(
       {
         error: "ORDER_ALREADY_SHIPPED",
-        message: "Nie zwracaj automatycznie zamówienia, które zostało już wysłane.",
+        message:
+          "Nie zwracaj automatycznie zamówienia, które zostało już wysłane.",
       },
       { status: 422 },
     );
@@ -119,7 +120,10 @@ export async function POST(
     );
   }
 
-  if (currentOrder.payment_method !== "stripe" || !currentOrder.stripe_payment_intent_id) {
+  if (
+    currentOrder.payment_method !== "stripe" ||
+    !currentOrder.stripe_payment_intent_id
+  ) {
     return NextResponse.json(
       {
         error: "ORDER_HAS_NO_STRIPE_PAYMENT",
@@ -188,7 +192,8 @@ export async function POST(
     return NextResponse.json(
       {
         error: "STRIPE_REFUND_FAILED",
-        message: "Stripe nie przyjął zwrotu płatności. Sprawdź płatność w panelu Stripe.",
+        message:
+          "Stripe nie przyjął zwrotu płatności. Sprawdź płatność w panelu Stripe.",
       },
       { status: 502 },
     );
@@ -367,7 +372,7 @@ async function recordRefundEvent({
     to_status: "cancelled",
     actor_type: "admin",
     actor_id: actorId,
-    message: "Zlecono pełny zwrot Stripe, anulowano zamówienie i przywrócono magazyn.",
+    message: "Zlecono pełny zwrot Stripe, anulowano zamówienie.",
     metadata: {
       stripeRefundId: refundId,
       refundReason: reason,

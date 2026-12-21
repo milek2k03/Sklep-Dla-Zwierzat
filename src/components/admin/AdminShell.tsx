@@ -6,6 +6,7 @@ import {
   BadgePercent,
   BarChart3,
   Boxes,
+  FileSpreadsheet,
   ClipboardList,
   Home,
   LayoutDashboard,
@@ -32,8 +33,14 @@ const adminNavItems = [
   {
     href: "/admin/products",
     label: "Produkty",
-    description: "Katalog i magazyn",
+    description: "E-booki i zestawy",
     icon: Boxes,
+  },
+  {
+    href: "/admin/excel",
+    label: "Excel",
+    description: "Raporty i arkusze",
+    icon: FileSpreadsheet,
   },
   {
     href: "/admin/discounts",
@@ -67,7 +74,13 @@ const adminNavItems = [
   },
 ];
 
-export function AdminShell({ children }: { children: ReactNode }) {
+export function AdminShell({
+  children,
+  local,
+}: {
+  children: ReactNode;
+  local: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const prefetchAdminRoute = useCallback(
@@ -107,7 +120,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="admin-theme min-h-screen bg-[#0f1115] text-[#f5f7fb]">
       <div className="flex min-h-screen">
         <aside className="hidden w-[292px] shrink-0 border-r border-white/10 bg-[#11151b] lg:block">
-          <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
+          <div className="sticky top-0 flex h-screen flex-col overflow-y-auto px-5 py-5">
             <Link
               href="/admin"
               prefetch={true}
@@ -155,7 +168,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Store className="h-4 w-4" aria-hidden="true" />
                 Sklep
               </Link>
-              <AdminSignOutButton />
+              {local ? (
+                <Link href="/admin/library" className="text-sm text-[#f4a261]">
+                  Tryb lokalny · Pliki i kontakt
+                </Link>
+              ) : null}
+              <AdminSignOutButton local={local} />
             </div>
           </div>
         </aside>
@@ -184,6 +202,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               >
                 Sklep
               </Link>
+              <AdminSignOutButton local={local} />
             </div>
             <nav className="mt-3 flex gap-2 overflow-x-auto pb-1">
               {adminNavItems.map((item) => {

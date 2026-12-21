@@ -1,8 +1,8 @@
 import type { ConversionEventType } from "@/lib/conversion";
 
-const VISITOR_KEY = "pawly_conversion_visitor_id";
-const SESSION_KEY = "pawly_conversion_session_id";
-const SESSION_STARTED_KEY = "pawly_conversion_session_started_at";
+const VISITOR_KEY = "szczypta_conversion_visitor_id";
+const SESSION_KEY = "szczypta_conversion_session_id";
+const SESSION_STARTED_KEY = "szczypta_conversion_session_started_at";
 const SESSION_TTL_MS = 30 * 60 * 1000;
 
 type ConversionPayload = {
@@ -34,11 +34,9 @@ export function trackConversionEvent(payload: ConversionPayload) {
     ...payload,
     visitorId: identity.visitorId,
     sessionId: identity.sessionId,
-    pagePath:
-      payload.pagePath ??
-      `${window.location.pathname}${window.location.search}`.slice(0, 500),
+    pagePath: payload.pagePath ?? window.location.pathname.slice(0, 500),
     pageTitle: payload.pageTitle ?? document.title,
-    referrer: payload.referrer ?? document.referrer,
+    referrer: payload.referrer ?? document.referrer.split("?")[0],
   });
 
   if (navigator.sendBeacon) {
@@ -75,7 +73,8 @@ export function getConversionIdentity() {
 
 function getOrCreateSessionId() {
   const startedAt = Number(window.sessionStorage.getItem(SESSION_STARTED_KEY));
-  const isFresh = Number.isFinite(startedAt) && Date.now() - startedAt < SESSION_TTL_MS;
+  const isFresh =
+    Number.isFinite(startedAt) && Date.now() - startedAt < SESSION_TTL_MS;
 
   if (isFresh) {
     const sessionId = window.sessionStorage.getItem(SESSION_KEY);

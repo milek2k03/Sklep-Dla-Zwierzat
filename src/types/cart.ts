@@ -5,7 +5,7 @@ export type CartItem = {
   quantity: number;
 };
 
-export type DeliveryMethod = "inpost-kurier" | "dpd-kurier";
+export type DeliveryMethod = "pdf";
 
 export type DeliveryOption = {
   id: DeliveryMethod;

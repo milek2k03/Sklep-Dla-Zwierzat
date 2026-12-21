@@ -39,7 +39,8 @@ export function ProductGrid({
 }: ProductGridProps) {
   const router = useRouter();
   const initialFilter = getFilterFromSearchQuery(searchQuery, categories);
-  const [activeFilter, setActiveFilter] = useState<CatalogFilter>(initialFilter);
+  const [activeFilter, setActiveFilter] =
+    useState<CatalogFilter>(initialFilter);
   const [activeSearchQuery, setActiveSearchQuery] = useState(
     initialFilter === "Wszystkie" ? searchQuery : "",
   );
@@ -190,7 +191,9 @@ export function ProductGrid({
           <select
             className="min-h-11 w-full rounded-full border border-[#e7dfd2] bg-white px-4 text-sm font-semibold text-[#1f1f1f] outline-none transition hover:border-[#1f1f1f] focus:border-[#1f1f1f] focus:ring-2 focus:ring-[#e86f2c]/20 sm:w-56"
             value={activeSort}
-            onChange={(event) => setActiveSort(event.target.value as CatalogSort)}
+            onChange={(event) =>
+              setActiveSort(event.target.value as CatalogSort)
+            }
           >
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -204,7 +207,7 @@ export function ProductGrid({
       {sortedProducts.length > 0 ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {sortedProducts.map((product) => (
-            <ProductCard key={product.slug} product={product} />
+            <ProductCard key={product.slug} book={product} />
           ))}
         </div>
       ) : (

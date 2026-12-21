@@ -1,3 +1,5 @@
+import { localMode, createLocalOrder } from "@/lib/local-admin";
+import { localRequest } from "@/lib/local-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -84,6 +86,60 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (localMode() && localRequest(request.headers)) {
+    const input = parsedPayload.data;
+    const code = normalizeDiscountCode(input.discountCode);
+    const discount = code
+      ? (
+          await createSupabaseServiceClient()
+            .from("discount_codes")
+            .select("*")
+            .eq("code", code)
+            .maybeSingle()
+        ).data
+      : null;
+    const books = await getPublishedProducts({ includePurchasePrice: true });
+    let testOrder;
+    try {
+      testOrder = buildVerifiedOrder(
+        input,
+        createOrderNumber(),
+        books,
+        discount,
+      );
+    } catch {
+      return NextResponse.json(
+        { message: "Sprawdź dostępność produktów w koszyku." },
+        { status: 422 },
+      );
+    }
+    if (code && !testOrder.discountTotal)
+      return NextResponse.json(
+        { message: "Nieaktywny lub nieprawidłowy kod rabatowy." },
+        { status: 422 },
+      );
+    const session = createLocalOrder(testOrder, input.marketingConsent);
+    await recordConversionEvent({
+      ...(input.conversion
+        ? {
+            visitor_id: input.conversion.visitorId,
+            session_id: input.conversion.sessionId,
+          }
+        : buildSystemConversionIdentity(testOrder.id)),
+      event_type: "order_created",
+      order_number: testOrder.id,
+      amount: testOrder.total,
+      quantity: testOrder.items.length,
+    });
+    return NextResponse.json({
+      checkoutUrl: "/zamowienie/sukces?session_id=" + session,
+    });
+  }
+  if (process.env.NODE_ENV === "development")
+    return NextResponse.json(
+      { message: "Płatności są wyłączone w podglądzie." },
+      { status: 503 },
+    );
   const orderNumber = createOrderNumber();
   let order: ReturnType<typeof buildVerifiedOrder>;
 
@@ -135,7 +191,7 @@ export async function POST(request: NextRequest) {
       discount,
     );
 
-    if (discountCode && !order.discountCode) {
+    if (discountCode && !order.discountTotal) {
       return NextResponse.json(
         {
           error: "INVALID_DISCOUNT",
@@ -160,7 +216,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: "INSUFFICIENT_STOCK",
-          message: "Koszyk przekracza dostępny stan magazynowy.",
+          message: "Sprawdź dostępność e-booków w koszyku.",
           details: { items: error.items },
         },
         { status: 422 },
@@ -211,19 +267,26 @@ export async function POST(request: NextRequest) {
           unit_price: item.product.price,
           unit_purchase_price: unitPurchasePrice,
           quantity: item.quantity,
-          line_total: Math.round(item.product.price * item.quantity * 100) / 100,
-          purchase_total: Math.round(unitPurchasePrice * item.quantity * 100) / 100,
+          line_total:
+            Math.round(item.product.price * item.quantity * 100) / 100,
+          purchase_total:
+            Math.round(unitPurchasePrice * item.quantity * 100) / 100,
         };
       }),
     })
     .single();
 
   if (orderError || !insertedOrder) {
+    if (orderError?.message === "ORDER_PDF_UNAVAILABLE")
+      return NextResponse.json(
+        { message: "Wybrany e-book nie jest dostępny." },
+        { status: 422 },
+      );
     if (orderError?.message === "ORDER_INSUFFICIENT_STOCK") {
       return NextResponse.json(
         {
           error: "INSUFFICIENT_STOCK",
-          message: "Koszyk przekracza dostępny stan magazynowy.",
+          message: "Sprawdź dostępność e-booków w koszyku.",
           details: parseStockErrorDetails(orderError.details),
         },
         { status: 422 },
@@ -283,20 +346,6 @@ export async function POST(request: NextRequest) {
             },
           },
         })),
-        ...(order.deliveryCost > 0
-          ? [
-              {
-                quantity: 1,
-                price_data: {
-                  currency: "pln",
-                  unit_amount: toStripeAmount(order.deliveryCost),
-                  product_data: {
-                    name: "Dostawa",
-                  },
-                },
-              },
-            ]
-          : []),
       ],
       discounts:
         order.discountTotal && order.discountTotal > 0
@@ -309,7 +358,7 @@ export async function POST(request: NextRequest) {
               },
             ]
           : undefined,
-      success_url: `${appUrl}/zamowienie/sukces?order=${encodeURIComponent(insertedOrder.order_number)}`,
+      success_url: `${appUrl}/zamowienie/sukces?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appUrl}/koszyk?payment=cancelled&order=${encodeURIComponent(insertedOrder.order_number)}`,
     });
   } catch (error) {
@@ -386,7 +435,7 @@ export async function POST(request: NextRequest) {
         email: order.customer.email.trim().toLowerCase(),
         consent_version: "checkout-email-products-v1",
         consent_text:
-          "Chcę otrzymywać od Pawly na podany adres e-mail wiadomości o produktach i promocjach. Zgoda jest opcjonalna, można ją wycofać w każdej chwili, pisząc na adres kontaktowy sklepu. Zakup nie wymaga tej zgody.",
+          "Chcę otrzymywać od Szczypty Ciepła na podany adres e-mail wiadomości o produktach i promocjach. Zgoda jest opcjonalna, można ją wycofać w każdej chwili, pisząc na adres kontaktowy sklepu. Zakup nie wymaga tej zgody.",
       });
 
     if (consentError) {
@@ -456,7 +505,9 @@ function toStripeAmount(value: number) {
   return Math.round(value * 100);
 }
 
-function withoutPurchasePrice<T extends { purchasePrice?: number }>(product: T) {
+function withoutPurchasePrice<T extends { purchasePrice?: number }>(
+  product: T,
+) {
   const publicProduct = { ...product };
 
   delete publicProduct.purchasePrice;
@@ -464,7 +515,10 @@ function withoutPurchasePrice<T extends { purchasePrice?: number }>(product: T) 
   return publicProduct;
 }
 
-async function createCheckoutDiscountCoupon(name: string, discountTotal: number) {
+async function createCheckoutDiscountCoupon(
+  name: string,
+  discountTotal: number,
+) {
   const stripe = getStripeClient();
   const coupon = await stripe.coupons.create({
     name,

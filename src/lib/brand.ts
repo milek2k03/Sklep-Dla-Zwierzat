@@ -1,3 +1,3 @@
-export const storeBrandName = "Pawly Pet Shop";
-export const storeShortName = "Pawly";
-export const storeBrandSuffix = "Pet Shop";
+export const storeBrandName = "Szczypta Ciepła";
+export const storeShortName = "Szczypta";
+export const storeBrandSuffix = "Ciepła";

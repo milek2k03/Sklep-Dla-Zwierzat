@@ -4,7 +4,7 @@ import { Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { trackConversionEvent } from "@/lib/conversion-client";
 import { useCartStore } from "@/lib/cart-store";
-import { getAvailableStock } from "@/lib/inventory";
+import { getCartLimit } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types/product";
 
@@ -24,7 +24,7 @@ export function AddToCartButton({
   variant = "default",
 }: AddToCartButtonProps) {
   const addItem = useCartStore((state) => state.addItem);
-  const availableStock = getAvailableStock(product);
+  const availableStock = getCartLimit(product);
   const isUnavailable = availableStock <= 0;
 
   return (
@@ -38,13 +38,21 @@ export function AddToCartButton({
         className,
       )}
       disabled={isUnavailable}
-      aria-label={variant === "recommendation" ? `Dodaj ${product.name} do koszyka` : undefined}
-      title={variant === "recommendation" ? `Dodaj ${product.name} do koszyka` : undefined}
+      aria-label={
+        variant === "recommendation"
+          ? `Dodaj ${product.name} do koszyka`
+          : undefined
+      }
+      title={
+        variant === "recommendation"
+          ? `Dodaj ${product.name} do koszyka`
+          : undefined
+      }
       onClick={() => {
         const result = addItem(product, quantity);
 
         if (result.added <= 0) {
-          toast.warning("Nie można dodać więcej sztuk", {
+          toast.warning("Ten e-book jest już w koszyku", {
             description:
               result.stock <= 0
                 ? "Produkt jest aktualnie niedostępny."
@@ -54,8 +62,8 @@ export function AddToCartButton({
         }
 
         if (result.added < result.requested) {
-          toast.warning("Dodano tylko dostępne sztuki", {
-            description: `W koszyku masz teraz ${result.quantityInCart} z ${result.stock} dostępnych sztuk.`,
+          toast.warning("Dodano e-book", {
+            description: "Wystarczy jedna kopia PDF.",
           });
           return;
         }
@@ -77,8 +85,16 @@ export function AddToCartButton({
         });
       }}
     >
-      {variant === "recommendation" ? <Plus className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ShoppingBag className="h-4 w-4" aria-hidden="true" />}
-      {variant === "recommendation" ? "Dodaj" : isUnavailable ? "Brak w magazynie" : label}
+      {variant === "recommendation" ? (
+        <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+      )}
+      {variant === "recommendation"
+        ? "Dodaj"
+        : isUnavailable
+          ? "W przygotowaniu"
+          : label}
     </button>
   );
 }

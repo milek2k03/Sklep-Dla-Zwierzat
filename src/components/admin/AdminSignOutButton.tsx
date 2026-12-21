@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-export function AdminSignOutButton() {
+export function AdminSignOutButton({ local = false }: { local?: boolean }) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -12,6 +12,11 @@ export function AdminSignOutButton() {
     setIsLoading(true);
 
     try {
+      if (local) {
+        const result = await fetch("/api/admin/logout", { method: "POST" });
+        if (result.ok) location.replace("/admin/login");
+        return;
+      }
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
       router.replace("/admin/login");

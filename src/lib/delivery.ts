@@ -2,30 +2,15 @@ import type { DeliveryMethod, DeliveryOption } from "@/types/cart";
 import { normalizeShippingCarrier } from "@/lib/tracking";
 
 export const FREE_DELIVERY_THRESHOLD = 199;
-export const DEFAULT_DELIVERY_METHOD = "inpost-kurier" as const;
-
-export const deliveryMethodValues = [
-  "inpost-kurier",
-  "dpd-kurier",
-] as const satisfies readonly DeliveryMethod[];
-
+export const DEFAULT_DELIVERY_METHOD = "pdf" as const;
+export const deliveryMethodValues = ["pdf"] as const;
 export const deliveryOptions: DeliveryOption[] = [
-  {
-    id: "inpost-kurier",
-    name: "InPost Kurier",
-    price: 0.01,
-    description: "Dostawa kurierem pod wskazany adres.",
-  },
-  {
-    id: "dpd-kurier",
-    name: "DPD Kurier",
-    price: 0.01,
-    description: "Klasyczna przesyłka kurierska.",
-  },
+  { id: "pdf", name: "PDF", price: 0, description: "Link do pobrania" },
 ];
-
 export function getDeliveryOption(method: DeliveryMethod) {
-  return deliveryOptions.find((option) => option.id === method) ?? deliveryOptions[0];
+  return (
+    deliveryOptions.find((option) => option.id === method) ?? deliveryOptions[0]
+  );
 }
 
 export function isDeliveryMethod(value: unknown): value is DeliveryMethod {
@@ -76,10 +61,7 @@ export function getConsumerWithdrawalDeliveryRefundLimit(
   paidDeliveryCost: number,
 ) {
   return money(
-    Math.min(
-      Math.max(0, paidDeliveryCost),
-      getCheapestRegularDeliveryCost(),
-    ),
+    Math.min(Math.max(0, paidDeliveryCost), getCheapestRegularDeliveryCost()),
   );
 }
 

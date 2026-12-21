@@ -15,7 +15,7 @@ export type Product = {
   features: string[];
   isActive?: boolean;
   isBundle?: boolean;
-  stockQuantity?: number;
+  hasPdf?: boolean;
   imageUrl?: string;
   imageUrls?: string[];
 };

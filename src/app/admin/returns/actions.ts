@@ -1,4 +1,5 @@
 "use server";
+import { localMode } from "@/lib/local-admin";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -48,7 +49,8 @@ export async function createReturnCaseAction(formData: FormData) {
     caseTypes,
     "Niepoprawny typ sprawy.",
   );
-  const requestedRefundAmount = getOptionalMoney(formData, "requestedRefundAmount") ?? 0;
+  const requestedRefundAmount =
+    getOptionalMoney(formData, "requestedRefundAmount") ?? 0;
   const customerMessage = getOptionalString(formData, "customerMessage");
   const adminNotes = getOptionalString(formData, "adminNotes");
   const supabase = await createSupabaseServerClient();
@@ -77,7 +79,9 @@ export async function createReturnCaseAction(formData: FormData) {
       }
 
       if (quantity > item.quantity) {
-        throw new Error("Ilość zwracana nie może przekraczać ilości z zamówienia.");
+        throw new Error(
+          "Ilość zwracana nie może przekraczać ilości z zamówienia.",
+        );
       }
 
       return {
@@ -137,7 +141,9 @@ export async function createReturnCaseAction(formData: FormData) {
     .single();
 
   if (caseError || !createdCase) {
-    redirect(`/admin/returns/new?order=${orderId}&error=${encodeURIComponent(caseError?.message ?? "Nie udało się utworzyć sprawy.")}`);
+    redirect(
+      `/admin/returns/new?order=${orderId}&error=${encodeURIComponent(caseError?.message ?? "Nie udało się utworzyć sprawy.")}`,
+    );
   }
 
   const { error: itemsError } = await supabase.from("return_case_items").insert(
@@ -184,7 +190,9 @@ export async function updateReturnCaseStatusAction(formData: FormData) {
   );
 
   if (status === "closed") {
-    redirect("/admin/returns?error=Zamknij sprawę przez sekcję decyzji magazynowej.");
+    redirect(
+      "/admin/returns?error=Zamknij sprawę przez sekcję decyzji magazynowej.",
+    );
   }
 
   const adminNotes = getOptionalString(formData, "adminNotes");
@@ -200,7 +208,9 @@ export async function updateReturnCaseStatusAction(formData: FormData) {
     .single();
 
   if (error || !updatedCase) {
-    redirect(`/admin/returns?error=${encodeURIComponent(error?.message ?? "Nie udało się zapisać sprawy.")}`);
+    redirect(
+      `/admin/returns?error=${encodeURIComponent(error?.message ?? "Nie udało się zapisać sprawy.")}`,
+    );
   }
 
   await recordReturnCaseEvent({
@@ -246,12 +256,16 @@ export async function closeReturnCaseAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const { data: returnCase, error } = await supabase
     .from("return_cases")
-    .select("*, orders(*), return_case_items(*, order_items(unit_price, line_total, quantity))")
+    .select(
+      "*, orders(*), return_case_items(*, order_items(unit_price, line_total, quantity))",
+    )
     .eq("id", caseId)
     .single();
 
   if (error || !returnCase) {
-    redirect(`/admin/returns?error=${encodeURIComponent(error?.message ?? "Nie znaleziono sprawy.")}`);
+    redirect(
+      `/admin/returns?error=${encodeURIComponent(error?.message ?? "Nie znaleziono sprawy.")}`,
+    );
   }
 
   if (submittedStatus !== "accepted" && submittedStatus !== "rejected") {
@@ -289,7 +303,10 @@ export async function closeReturnCaseAction(formData: FormData) {
 
   const order = returnCase.orders as OrderRow | null;
   const maxDeliveryRefundAmount = order
-    ? getMaxDeliveryRefundAmount(returnCase.case_type, Number(order.delivery_cost))
+    ? getMaxDeliveryRefundAmount(
+        returnCase.case_type,
+        Number(order.delivery_cost),
+      )
     : 0;
 
   if (approvedDeliveryRefundAmount > maxDeliveryRefundAmount) {
@@ -345,7 +362,9 @@ export async function closeReturnCaseAction(formData: FormData) {
       .eq("id", caseId);
 
     if (statusUpdateError) {
-      redirect(`/admin/returns?error=${encodeURIComponent(statusUpdateError.message)}`);
+      redirect(
+        `/admin/returns?error=${encodeURIComponent(statusUpdateError.message)}`,
+      );
     }
 
     await recordReturnCaseEvent({
@@ -377,7 +396,9 @@ export async function closeReturnCaseAction(formData: FormData) {
   const itemUpdateError = itemUpdates.find((result) => result.error)?.error;
 
   if (itemUpdateError) {
-    redirect(`/admin/returns?error=${encodeURIComponent(itemUpdateError.message)}`);
+    redirect(
+      `/admin/returns?error=${encodeURIComponent(itemUpdateError.message)}`,
+    );
   }
 
   let refundId: string | null = null;
@@ -410,7 +431,9 @@ export async function closeReturnCaseAction(formData: FormData) {
     .single();
 
   if (completeError) {
-    redirect(`/admin/returns?error=${encodeURIComponent(completeError.message)}`);
+    redirect(
+      `/admin/returns?error=${encodeURIComponent(completeError.message)}`,
+    );
   }
 
   await recordReturnCaseEvent({
@@ -467,6 +490,11 @@ async function createPartialRefund({
   productAmount: number;
   returnCase: ReturnCaseRow;
 }) {
+  if (localMode() && order.payment_method === "manual") {
+    if (amount > Number(order.total) - Number(order.refund_total))
+      throw Error("Zwrot przekracza pozostałą kwotę.");
+    return "local-" + returnCase.id;
+  }
   if (order.payment_method !== "stripe" || !order.stripe_payment_intent_id) {
     throw new Error("Zamówienie nie ma płatności Stripe do zwrotu.");
   }
@@ -578,7 +606,8 @@ async function sendReturnCaseCustomerEmail({
   returnCaseId,
 }: {
   actorId: string | null;
-  emailType: "return_case_created" | "return_case_status" | "return_case_closed";
+  emailType:
+    "return_case_created" | "return_case_status" | "return_case_closed";
   orderId: string;
   returnCaseId: string;
 }) {
@@ -684,18 +713,20 @@ function calculateReturnProductsTotal(
     }
   >,
 ) {
-  return Math.round(
-    items.reduce((total, item) => {
-      const unitPrice =
-        item.order_items?.unit_price !== undefined
-          ? Number(item.order_items.unit_price)
-          : item.order_items?.line_total && item.order_items.quantity
-            ? Number(item.order_items.line_total) / item.order_items.quantity
-            : 0;
+  return (
+    Math.round(
+      items.reduce((total, item) => {
+        const unitPrice =
+          item.order_items?.unit_price !== undefined
+            ? Number(item.order_items.unit_price)
+            : item.order_items?.line_total && item.order_items.quantity
+              ? Number(item.order_items.line_total) / item.order_items.quantity
+              : 0;
 
-      return total + unitPrice * item.quantity;
-    }, 0) * 100,
-  ) / 100;
+        return total + unitPrice * item.quantity;
+      }, 0) * 100,
+    ) / 100
+  );
 }
 
 function getOptionalInteger(formData: FormData, key: string) {

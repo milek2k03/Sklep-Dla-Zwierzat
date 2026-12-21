@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { sendReturnCaseCreatedEmail } from "@/lib/email/order-emails";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getServerRequestClientIp } from "@/lib/security";
+import { localMode } from "@/lib/local-admin";
 import { hasSupabaseServiceEnv } from "@/lib/supabase/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
@@ -30,9 +31,14 @@ export async function createPublicReturnCaseAction(formData: FormData) {
   const orderNumber = getRequiredString(formData, "orderNumber")
     .toUpperCase()
     .slice(0, 80);
-  const email = getRequiredString(formData, "email").toLowerCase().slice(0, 160);
+  const email = getRequiredString(formData, "email")
+    .toLowerCase()
+    .slice(0, 160);
   const caseType = getCaseType(getRequiredString(formData, "caseType"));
-  const customerMessage = getRequiredString(formData, "customerMessage").slice(0, 1200);
+  const customerMessage = getRequiredString(formData, "customerMessage").slice(
+    0,
+    1200,
+  );
   const redirectBase = getRedirectBase(orderNumber, email);
 
   if (!rateLimit.allowed) {
@@ -42,7 +48,7 @@ export async function createPublicReturnCaseAction(formData: FormData) {
     );
   }
 
-  if (!hasSupabaseServiceEnv()) {
+  if (!hasSupabaseServiceEnv() && !localMode()) {
     redirectWithCaseError(redirectBase, "Brak konfiguracji Supabase.");
   }
 
@@ -51,7 +57,7 @@ export async function createPublicReturnCaseAction(formData: FormData) {
     .from("orders")
     .select("id, status, order_items(*)")
     .eq("order_number", orderNumber)
-    .ilike("customer_email", email)
+    .eq("customer_email", email)
     .maybeSingle();
 
   if (orderError || !order) {
@@ -93,7 +99,9 @@ export async function createPublicReturnCaseAction(formData: FormData) {
       };
     })
     .filter(
-      (item): item is {
+      (
+        item,
+      ): item is {
         orderItem: NonNullable<typeof order.order_items>[number];
         quantity: number;
       } => Boolean(item),
@@ -107,10 +115,11 @@ export async function createPublicReturnCaseAction(formData: FormData) {
   }
 
   const selectedOrderItemIds = selectedItems.map((item) => item.orderItem.id);
-  const { data: existingReturnItem, error: existingReturnItemError } = await supabase
-    .from("return_case_items")
-    .select("order_item_id, product_name")
-    .in("order_item_id", selectedOrderItemIds);
+  const { data: existingReturnItem, error: existingReturnItemError } =
+    await supabase
+      .from("return_case_items")
+      .select("order_item_id, product_name")
+      .in("order_item_id", selectedOrderItemIds);
 
   if (existingReturnItemError) {
     redirectWithCaseError(redirectBase, existingReturnItemError.message);
@@ -157,18 +166,19 @@ export async function createPublicReturnCaseAction(formData: FormData) {
     );
   }
 
-  const { error: itemError } = await supabase
-    .from("return_case_items")
-    .insert(
-      selectedItems.map(({ orderItem, quantity }) => ({
-        return_case_id: createdCase.id,
-        order_item_id: orderItem.id,
-        product_slug: orderItem.product_slug,
-        product_name: orderItem.product_name,
-        quantity,
-        restock_action: "pending",
-      }) satisfies ReturnCaseItemInsert),
-    );
+  const { error: itemError } = await supabase.from("return_case_items").insert(
+    selectedItems.map(
+      ({ orderItem, quantity }) =>
+        ({
+          return_case_id: createdCase.id,
+          order_item_id: orderItem.id,
+          product_slug: orderItem.product_slug,
+          product_name: orderItem.product_name,
+          quantity,
+          restock_action: "pending",
+        }) satisfies ReturnCaseItemInsert,
+    ),
+  );
 
   if (itemError) {
     redirectWithCaseError(redirectBase, itemError.message);

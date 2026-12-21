@@ -23,9 +23,7 @@ import {
   getConversionIdentity,
   trackConversionEvent,
 } from "@/lib/conversion-client";
-import {
-  isPolishPostalCode,
-} from "@/lib/address";
+import { isPolishPostalCode } from "@/lib/address";
 import {
   DEFAULT_DELIVERY_METHOD,
   deliveryMethodValues,
@@ -35,7 +33,7 @@ import {
   isDeliveryMethod,
 } from "@/lib/delivery";
 import { formatPrice } from "@/lib/format";
-import { getAvailableStock, getStockLabel } from "@/lib/inventory";
+import { getCartLimit, getAvailabilityLabel } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 import { useCartHydrated, useCartStore } from "@/lib/cart-store";
 import type { DeliveryMethod } from "@/types/cart";
@@ -65,11 +63,7 @@ const orderSchema = z
     const requiredAddressFields = [
       ["city", data.city, "Podaj miejscowość."],
       ["street", data.street, "Podaj ulicę."],
-      [
-        "buildingNumber",
-        data.buildingNumber,
-        "Podaj numer domu / mieszkania.",
-      ],
+      ["buildingNumber", data.buildingNumber, "Podaj numer domu / mieszkania."],
       ["postalCode", data.postalCode, "Podaj kod pocztowy."],
     ] as const;
 
@@ -155,7 +149,8 @@ export function OrderForm() {
     name: "deliveryMethod",
   }) ?? DEFAULT_DELIVERY_METHOD) as DeliveryMethod;
   const termsAccepted = useWatch({ control, name: "termsAccepted" }) ?? false;
-  const marketingConsent = useWatch({ control, name: "marketingConsent" }) ?? false;
+  const marketingConsent =
+    useWatch({ control, name: "marketingConsent" }) ?? false;
 
   const subtotal = useMemo(
     () =>
@@ -168,7 +163,7 @@ export function OrderForm() {
   const deliveryCost = getDeliveryCost(deliveryMethod, subtotal);
   const total = subtotal + deliveryCost;
   const hasUnavailableItems = items.some(
-    (item) => item.quantity > getAvailableStock(item.product),
+    (item) => item.quantity > getCartLimit(item.product),
   );
 
   useEffect(() => {
@@ -180,12 +175,7 @@ export function OrderForm() {
       setDeliveryMethod(nextDeliveryMethod);
       setValue("deliveryMethod", nextDeliveryMethod);
     }
-  }, [
-    isHydrated,
-    selectedDeliveryMethod,
-    setDeliveryMethod,
-    setValue,
-  ]);
+  }, [isHydrated, selectedDeliveryMethod, setDeliveryMethod, setValue]);
 
   const onSubmit = async (values: OrderFormValues) => {
     if (items.length === 0) {
@@ -197,7 +187,7 @@ export function OrderForm() {
 
     if (hasUnavailableItems) {
       toast.error("Popraw ilości w koszyku", {
-        description: "Niektóre produkty przekraczają dostępny stan magazynowy.",
+        description: "Sprawdź dostępność e-booków.",
       });
       return;
     }
@@ -229,14 +219,12 @@ export function OrderForm() {
       body: JSON.stringify(payload),
     });
 
-    const result = (await response.json().catch(() => null)) as
-      | {
-          order?: LocalOrder;
-          checkoutUrl?: string;
-          error?: string;
-          message?: string;
-        }
-      | null;
+    const result = (await response.json().catch(() => null)) as {
+      order?: LocalOrder;
+      checkoutUrl?: string;
+      error?: string;
+      message?: string;
+    } | null;
 
     if (response.ok && result?.order) {
       saveOrder(result.order);
@@ -253,7 +241,10 @@ export function OrderForm() {
       return;
     }
 
-    if (response.status === 503 && result?.error === "SUPABASE_NOT_CONFIGURED") {
+    if (
+      response.status === 503 &&
+      result?.error === "SUPABASE_NOT_CONFIGURED"
+    ) {
       toast.error("Zamówienie jest chwilowo niedostępne", {
         description:
           "Konfiguracja sklepu nie jest kompletna. Skontaktuj się ze sklepem albo spróbuj ponownie później.",
@@ -570,7 +561,6 @@ export function OrderForm() {
                   />
                 </Field>
               </div>
-
             </FormSection>
 
             <FormSection
@@ -593,20 +583,33 @@ export function OrderForm() {
                 />
               </Field>
 
-              <section aria-labelledby="formal-consents-title" className="rounded-lg border border-[#ddd7cd] bg-white p-5 sm:p-6">
+              <section
+                aria-labelledby="formal-consents-title"
+                className="rounded-lg border border-[#ddd7cd] bg-white p-5 sm:p-6"
+              >
                 <div className="flex items-center justify-between gap-4">
-                  <h3 id="formal-consents-title" className="text-lg font-semibold text-[#1f1f1f]">
+                  <h3
+                    id="formal-consents-title"
+                    className="text-lg font-semibold text-[#1f1f1f]"
+                  >
                     Zgody formalne
                   </h3>
                   <button
                     type="button"
-                    title={consentsExpanded ? "Zwiń treść zgód" : "Rozwiń treść zgód"}
-                    aria-label={consentsExpanded ? "Zwiń treść zgód" : "Rozwiń treść zgód"}
+                    title={
+                      consentsExpanded ? "Zwiń treść zgód" : "Rozwiń treść zgód"
+                    }
+                    aria-label={
+                      consentsExpanded ? "Zwiń treść zgód" : "Rozwiń treść zgód"
+                    }
                     aria-expanded={consentsExpanded}
                     onClick={() => setConsentsExpanded((expanded) => !expanded)}
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#ddd7cd] text-[#6d675f] transition hover:border-[#b65320] hover:text-[#b65320]"
                   >
-                    <ChevronDown className={`h-4 w-4 transition-transform ${consentsExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform ${consentsExpanded ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
                 <label className="mt-5 flex cursor-pointer items-center gap-3 text-sm font-semibold text-[#1f1f1f]">
@@ -627,37 +630,85 @@ export function OrderForm() {
                   <span>Zaznacz wszystkie</span>
                 </label>
 
-                {consentsExpanded ? <div className="mt-5 border-t border-[#eee7db] pt-5">
-                <div className="space-y-5 sm:pl-6">
-                  <div className="flex items-start gap-3">
-                    <input id="marketing-consent" {...register("marketingConsent")} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#b65320]" />
-                    <div className="text-sm leading-6 text-[#35312d]">
-                      <label htmlFor="marketing-consent" className="cursor-pointer">
-                        Chcę otrzymywać od Pawly na podany adres e-mail informacje o limitowanych okazjach, najlepszych promocjach, kodach rabatowych i produktach.
-                      </label>
-                      <p className="mt-1 text-xs leading-5 text-[#6d675f]">
-                        Zgoda jest opcjonalna i nie wpływa na możliwość złożenia zamówienia.
-                      </p>
+                {consentsExpanded ? (
+                  <div className="mt-5 border-t border-[#eee7db] pt-5">
+                    <div className="space-y-5 sm:pl-6">
+                      <div className="flex items-start gap-3">
+                        <input
+                          id="marketing-consent"
+                          {...register("marketingConsent")}
+                          type="checkbox"
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#b65320]"
+                        />
+                        <div className="text-sm leading-6 text-[#35312d]">
+                          <label
+                            htmlFor="marketing-consent"
+                            className="cursor-pointer"
+                          >
+                            Chcę otrzymywać od Pawly na podany adres e-mail
+                            informacje o limitowanych okazjach, najlepszych
+                            promocjach, kodach rabatowych i produktach.
+                          </label>
+                          <p className="mt-1 text-xs leading-5 text-[#6d675f]">
+                            Zgoda jest opcjonalna i nie wpływa na możliwość
+                            złożenia zamówienia.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <input
+                          id="terms-accepted"
+                          {...register("termsAccepted")}
+                          type="checkbox"
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#b65320]"
+                        />
+                        <div className="text-sm leading-6 text-[#35312d]">
+                          <label
+                            htmlFor="terms-accepted"
+                            className="cursor-pointer"
+                          >
+                            <span className="font-semibold text-[#a64022]">
+                              *{" "}
+                            </span>
+                            Oświadczam, że zapoznałem(-am) się i akceptuję
+                            treść{" "}
+                          </label>
+                          <Link
+                            href="/regulamin"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-[#a24e20] underline underline-offset-2"
+                          >
+                            regulaminu
+                          </Link>
+                          .
+                        </div>
+                      </div>
                     </div>
+                    <p className="mt-5 text-xs leading-5 text-[#5f5a52] sm:text-sm sm:leading-6">
+                      Administratorem danych jest Miłosz Czech, prowadzący sklep{" "}
+                      {storeBrandName}. Dane przetwarzamy w celu realizacji
+                      zamówienia, a po wyrażeniu dobrowolnej zgody także w celu
+                      wysyłania komunikacji marketingowej. Zgodę możesz w każdej
+                      chwili wycofać przez link w wiadomości lub kontakt ze
+                      sklepem. Masz prawo dostępu do danych, ich sprostowania,
+                      usunięcia, ograniczenia przetwarzania i przenoszenia oraz
+                      wniesienia sprzeciwu. Szczegóły znajdziesz w{" "}
+                      <Link
+                        href="/polityka-prywatnosci"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#a24e20] underline underline-offset-2"
+                      >
+                        polityce prywatności
+                      </Link>
+                      .
+                    </p>
+                    <p className="mt-3 text-xs font-medium text-[#5f5a52]">
+                      Pola oznaczone gwiazdką (*) są wymagane.
+                    </p>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <input id="terms-accepted" {...register("termsAccepted")} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#b65320]" />
-                    <div className="text-sm leading-6 text-[#35312d]">
-                      <label htmlFor="terms-accepted" className="cursor-pointer">
-                        <span className="font-semibold text-[#a64022]">* </span>Oświadczam, że zapoznałem(-am) się i akceptuję treść{" "}
-                      </label>
-                      <Link href="/regulamin" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#a24e20] underline underline-offset-2">regulaminu</Link>.
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-5 text-xs leading-5 text-[#5f5a52] sm:text-sm sm:leading-6">
-                  Administratorem danych jest Miłosz Czech, prowadzący sklep {storeBrandName}. Dane przetwarzamy w celu realizacji zamówienia, a po wyrażeniu dobrowolnej zgody także w celu wysyłania komunikacji marketingowej. Zgodę możesz w każdej chwili wycofać przez link w wiadomości lub kontakt ze sklepem. Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania i przenoszenia oraz wniesienia sprzeciwu. Szczegóły znajdziesz w{" "}
-                  <Link href="/polityka-prywatnosci" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#a24e20] underline underline-offset-2">polityce prywatności</Link>.
-                </p>
-                <p className="mt-3 text-xs font-medium text-[#5f5a52]">
-                  Pola oznaczone gwiazdką (*) są wymagane.
-                </p>
-                </div> : null}
+                ) : null}
                 {errors.termsAccepted?.message ? (
                   <p className="mt-2 text-sm font-medium text-[#a64022]">
                     {errors.termsAccepted.message}
@@ -711,9 +762,9 @@ export function OrderForm() {
                     {item.product.name}
                   </p>
                   <p className="mt-1 text-[#7a746d]">Ilość: {item.quantity}</p>
-                  {getStockLabel(item.product) ? (
+                  {getAvailabilityLabel(item.product) ? (
                     <p className="mt-1 font-semibold text-[#b65320]">
-                      {getStockLabel(item.product)}
+                      {getAvailabilityLabel(item.product)}
                     </p>
                   ) : null}
                 </div>

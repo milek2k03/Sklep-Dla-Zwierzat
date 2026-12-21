@@ -1,10 +1,16 @@
+import { localAdmin, localMode } from "@/lib/local-admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
-import { getSupabaseBrowserEnv, getSupabaseServiceEnv } from "@/lib/supabase/env";
+import {
+  getSupabaseBrowserEnv,
+  getSupabaseServiceEnv,
+} from "@/lib/supabase/env";
 import type { Database } from "@/types/supabase";
 
 export async function createSupabaseServerClient() {
+  if (localMode()) return localAdmin as unknown as SupabaseClient<Database>;
   const { url, publishableKey } = getSupabaseBrowserEnv();
 
   if (!url || !publishableKey) {
@@ -32,6 +38,7 @@ export async function createSupabaseServerClient() {
 }
 
 export function createSupabaseServiceClient() {
+  if (localMode()) return localAdmin as unknown as SupabaseClient<Database>;
   const { url, secretKey } = getSupabaseServiceEnv();
 
   if (!url || !secretKey) {

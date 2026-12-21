@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const siteUrl = (
-  process.env.NEXT_PUBLIC_APP_URL || "https://www.pawlypetshop.pl"
+  process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
 export default function robots(): MetadataRoute.Robots {
@@ -11,6 +11,8 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/admin/",
+        "/cms",
+        "/konto",
         "/api/",
         "/koszyk",
         "/zamowienie",

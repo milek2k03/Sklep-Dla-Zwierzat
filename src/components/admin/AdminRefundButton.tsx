@@ -22,7 +22,7 @@ export function AdminRefundButton({
 
   async function refundOrder() {
     const confirmed = window.confirm(
-      `Anulować zamówienie ${orderNumber}, zwrócić pełną płatność Stripe razem z dostawą i przywrócić magazyn?`,
+      `Anulować zamówienie ${orderNumber}, zwrócić pełną płatność Stripe?`,
     );
 
     if (!confirmed) {
@@ -42,9 +42,9 @@ export function AdminRefundButton({
           reason: "Anulowanie zamówienia przez panel admina",
         }),
       });
-      const result = (await response.json().catch(() => null)) as
-        | { message?: string }
-        | null;
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
 
       if (!response.ok) {
         toast.error("Nie udało się wykonać zwrotu", {
@@ -54,7 +54,7 @@ export function AdminRefundButton({
       }
 
       toast.success("Zwrot zlecony", {
-        description: "Zamówienie anulowano, zwrócono płatność z dostawą i przywrócono magazyn.",
+        description: "Zamówienie anulowano, zwrócono płatność.",
       });
       startTransition(() => {
         router.refresh();

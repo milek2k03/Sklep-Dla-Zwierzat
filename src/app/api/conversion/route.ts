@@ -1,3 +1,4 @@
+import { localMode } from "@/lib/local-admin";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -34,7 +35,10 @@ const conversionPayloadSchema = z.object({
   amount: z.number().finite().min(0).max(999999).optional().nullable(),
   quantity: z.number().int().positive().max(999).optional().nullable(),
   metadata: z
-    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+    .record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean(), z.null()]),
+    )
     .optional(),
 });
 
@@ -61,7 +65,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true }, { status: 202 });
   }
 
-  if (!hasSupabaseServiceEnv()) {
+  if (!localMode() && !hasSupabaseServiceEnv()) {
     return NextResponse.json({ ok: true }, { status: 202 });
   }
 

@@ -1,3 +1,4 @@
+import { downloadLinks } from "@/lib/downloads";
 import { getDeliveryOption } from "@/lib/delivery";
 import { storeBrandName } from "@/lib/brand";
 import {
@@ -61,6 +62,19 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
   }
 
   const resend = getResendClient();
+  const links = order.customer_email_sent_at ? [] : await downloadLinks(order);
+  const digital = order.delivery_method === "pdf";
+  if (digital && !order.customer_email_sent_at && !links.length)
+    throw Error("Missing downloads");
+  const receipt =
+    "Zamówienie " +
+    order.order_number +
+    " · " +
+    formatPrice(Number(order.total)) +
+    " · " +
+    order.order_items.map((i) => i.product_name).join(", ");
+  const message =
+    "Dziękujemy za zakup! Linki są ważne przez godzinę. Nowe pobierzesz w sekcji Moje e-booki.";
   const [customerEmailSent, adminEmailSent] = await Promise.all([
     order.customer_email_sent_at
       ? Promise.resolve(false)
@@ -69,8 +83,23 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
             from: storeFromEmail,
             to: order.customer_email,
             subject: `Potwierdzenie zamówienia ${order.order_number}`,
-            html: renderCustomerPaidOrderHtml(order),
-            text: renderCustomerPaidOrderText(order),
+            html: digital
+              ? "<h1>Szczypta Ciepła</h1><p>" +
+                escapeHtml(receipt) +
+                "</p><p>" +
+                message +
+                "</p>" +
+                links
+                  .map((l) => renderButton("Pobierz " + l.name, l.url))
+                  .join("")
+              : renderCustomerPaidOrderHtml(order),
+            text: digital
+              ? [
+                  receipt,
+                  message,
+                  ...links.map((l) => l.name + " " + l.url),
+                ].join("\n")
+              : renderCustomerPaidOrderText(order),
           })
           .then(() => true),
     order.admin_email_sent_at
@@ -80,8 +109,10 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
             from: storeFromEmail,
             to: orderNotificationEmail,
             subject: `Nowe opłacone zamówienie ${order.order_number}`,
-            html: renderAdminPaidOrderHtml(order),
-            text: renderAdminPaidOrderText(order),
+            html: digital
+              ? escapeHtml(receipt)
+              : renderAdminPaidOrderHtml(order),
+            text: digital ? receipt : renderAdminPaidOrderText(order),
           })
           .then(() => true),
   ]);
@@ -296,7 +327,10 @@ function renderReturnCaseHtml({
         })
       : "";
   const statusUrl = returnCase.orders
-    ? getOrderStatusUrl(returnCase.orders.order_number, returnCase.orders.customer_email)
+    ? getOrderStatusUrl(
+        returnCase.orders.order_number,
+        returnCase.orders.customer_email,
+      )
     : "";
 
   return renderEmailLayout({
@@ -352,7 +386,10 @@ function getReturnCaseRefundValue(returnCase: ReturnCaseEmail) {
   const productAmount =
     Number.isFinite(storedProductAmount) && storedProductAmount > 0
       ? storedProductAmount
-      : Math.max(0, refundAmount - (Number.isFinite(deliveryAmount) ? deliveryAmount : 0));
+      : Math.max(
+          0,
+          refundAmount - (Number.isFinite(deliveryAmount) ? deliveryAmount : 0),
+        );
 
   if (Number.isFinite(deliveryAmount) && deliveryAmount > 0) {
     return `${formatPrice(refundAmount)} (produkty ${formatPrice(productAmount)}, dostawa ${formatPrice(deliveryAmount)})`;
@@ -362,6 +399,7 @@ function getReturnCaseRefundValue(returnCase: ReturnCaseEmail) {
 }
 
 function shouldShowReturnAddress(returnCase: ReturnCaseEmail) {
+  if (returnCase.orders?.order_number.startsWith("SC-")) return false;
   return (
     returnCase.status === "reported" ||
     returnCase.status === "awaiting_package" ||
@@ -520,7 +558,10 @@ function renderOrderHtml({
   ];
 
   if (Number(order.discount_total) > 0) {
-    summaryRows.push(["Rabat", `-${formatPrice(Number(order.discount_total))}`]);
+    summaryRows.push([
+      "Rabat",
+      `-${formatPrice(Number(order.discount_total))}`,
+    ]);
   }
 
   summaryRows.push(
@@ -557,10 +598,13 @@ function renderOrderHtml({
       ${renderSectionCard({
         title: "Dostawa",
         content: `
-          ${renderAddressBlock("Adres dostawy", [
-            order.delivery_address,
-            order.pickup_point ? `Punkt odbioru: ${order.pickup_point}` : "",
-          ].filter(Boolean))}
+          ${renderAddressBlock(
+            "Adres dostawy",
+            [
+              order.delivery_address,
+              order.pickup_point ? `Punkt odbioru: ${order.pickup_point}` : "",
+            ].filter(Boolean),
+          )}
           ${
             order.notes
               ? `<p style="margin:14px 0 0;color:#5f5a52;font-size:14px;line-height:22px;"><strong>Uwagi:</strong> ${escapeHtml(order.notes)}</p>`
@@ -711,7 +755,12 @@ function renderSectionCard({
 }
 
 function renderOrderItemsTable(
-  items: Array<Pick<Database["public"]["Tables"]["order_items"]["Row"], "product_name" | "quantity" | "line_total">>,
+  items: Array<
+    Pick<
+      Database["public"]["Tables"]["order_items"]["Row"],
+      "product_name" | "quantity" | "line_total"
+    >
+  >,
 ) {
   const rows = items
     .map(
@@ -823,7 +872,11 @@ function renderHighlightMetric(label: string, value: string) {
   `;
 }
 
-function renderButton(label: string, href: string, variant: "primary" | "secondary" = "primary") {
+function renderButton(
+  label: string,
+  href: string,
+  variant: "primary" | "secondary" = "primary",
+) {
   const isPrimary = variant === "primary";
   const background = isPrimary ? "#1f1f1f" : "#fffdf8";
   const border = isPrimary ? "#1f1f1f" : "#d7cab9";
@@ -846,7 +899,7 @@ function getOrderStatusUrl(orderNumber: string, email: string) {
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
     process.env.APP_URL?.replace(/\/$/, "") ||
-    "https://www.pawlypetshop.pl";
+    "http://localhost:3000";
 
   return `${appUrl}/zamowienie/status?order=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(email)}`;
 }

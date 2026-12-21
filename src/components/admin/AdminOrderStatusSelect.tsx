@@ -1,6 +1,6 @@
 "use client";
 
-import { Save, Truck } from "lucide-react";
+import { Save, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -38,7 +38,9 @@ export function AdminOrderStatusSelect({
 }) {
   const router = useRouter();
   const initialCarrier =
-    shippingCarrier ?? getShippingCarrierForDeliveryMethod(deliveryMethod) ?? "";
+    shippingCarrier ??
+    getShippingCarrierForDeliveryMethod(deliveryMethod) ??
+    "";
   const [selectedStatus, setSelectedStatus] = useState(status);
   const [carrier, setCarrier] = useState(initialCarrier);
   const [tracking, setTracking] = useState(trackingNumber ?? "");
@@ -85,9 +87,9 @@ export function AdminOrderStatusSelect({
         }),
       });
 
-      const result = (await response.json().catch(() => null)) as
-        | { message?: string }
-        | null;
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
 
       if (!response.ok) {
         toast.error("Nie udało się zmienić statusu", {
@@ -114,15 +116,13 @@ export function AdminOrderStatusSelect({
     <div className="min-w-64 rounded-lg border border-[#eee7db] bg-[#fffdf8] p-4 text-left">
       <div className="mb-4 flex items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#fff7e8] text-[#b65320] ring-1 ring-[#d7cab9]">
-          <Truck className="h-4 w-4" aria-hidden="true" />
+          <FileText className="h-4 w-4" aria-hidden="true" />
         </span>
         <div>
           <p className="text-sm font-semibold text-[#1f1f1f]">
-            Status i tracking
+            Status zamówienia
           </p>
-          <p className="mt-0.5 text-xs text-[#7a746d]">
-            Obsługa wysyłki
-          </p>
+          <p className="mt-0.5 text-xs text-[#7a746d]">Obsługa zamówienia</p>
         </div>
       </div>
 
@@ -138,11 +138,13 @@ export function AdminOrderStatusSelect({
           }
           disabled={isSaving || isPending}
         >
-          {orderStatuses.map((orderStatus) => (
-            <option key={orderStatus} value={orderStatus}>
-              {orderStatusLabels[orderStatus]}
-            </option>
-          ))}
+          {orderStatuses
+            .filter((value) => deliveryMethod !== "pdf" || value !== "shipped")
+            .map((orderStatus) => (
+              <option key={orderStatus} value={orderStatus}>
+                {orderStatusLabels[orderStatus]}
+              </option>
+            ))}
         </select>
       </label>
 

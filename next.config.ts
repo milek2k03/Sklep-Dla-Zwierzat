@@ -4,10 +4,9 @@ const isProduction = process.env.NODE_ENV === "production";
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL ?? "";
 const appHost = getHost(appUrl);
 const serverActionAllowedOrigins = [
-  "pawlypetshop.pl",
-  "www.pawlypetshop.pl",
-  "localhost:3000",
-  "*.vercel.app",
+  "szczyptaciepla.pl",
+  "www.szczyptaciepla.pl",
+  ...(!isProduction ? ["localhost:3000"] : []),
   appHost,
 ].filter((origin): origin is string => Boolean(origin));
 const contentSecurityPolicy = [
@@ -25,12 +24,13 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   experimental: {
     serverActions: {
       allowedOrigins: serverActionAllowedOrigins,
-      bodySizeLimit: "12mb",
+      bodySizeLimit: "128mb",
     },
-    proxyClientMaxBodySize: "12mb",
+    proxyClientMaxBodySize: "128mb",
   },
   async headers() {
     return [

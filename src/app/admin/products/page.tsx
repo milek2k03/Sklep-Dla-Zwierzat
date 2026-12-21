@@ -1,3 +1,4 @@
+import { localMode } from "@/lib/local-admin";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -69,10 +70,13 @@ export default async function AdminProductsPage({
   const saved = getFirstSearchParam(resolvedSearchParams.saved);
   const editSku = getFirstSearchParam(resolvedSearchParams.edit);
   const query = getFirstSearchParam(resolvedSearchParams.q)?.trim() ?? "";
-  const categoryFilter = getFirstSearchParam(resolvedSearchParams.category) ?? "";
+  const categoryFilter =
+    getFirstSearchParam(resolvedSearchParams.category) ?? "";
   const products = filterProducts(allProducts, query, categoryFilter);
   const editedProduct = allProducts.find((product) => product.id === editSku);
-  const visibleCategories = categories.filter((category) => category !== "Wszystkie");
+  const visibleCategories = categories.filter(
+    (category) => category !== "Wszystkie",
+  );
   const categoryUsage = getCategoryUsage(allProducts);
 
   return (
@@ -95,7 +99,13 @@ export default async function AdminProductsPage({
               Produkty {storeBrandName}
             </h1>
             <p className="mt-3 text-sm leading-6 text-[#6d675f]">
-              Produkty są w bazie Supabase. ID generuje baza automatycznie.
+              {localMode() ? (
+                <Link className="underline" href="/admin/library">
+                  Pliki PDF, okładki, podglądy i kontakt · zapis lokalny
+                </Link>
+              ) : (
+                "Produkty są w bazie Supabase. ID generuje baza automatycznie."
+              )}
             </p>
           </div>
           <div className="rounded-lg bg-[#1f1f1f] px-4 py-3 text-white">
@@ -117,8 +127,8 @@ export default async function AdminProductsPage({
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
-        <aside className="rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)] xl:items-start">
+        <aside className="rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5efe5] text-[#b65320]">
               {editedProduct ? (
@@ -147,29 +157,34 @@ export default async function AdminProductsPage({
           />
         </aside>
 
-        <div className="overflow-hidden rounded-lg border border-[#eee7db] bg-white shadow-sm">
+        <div className="@container/list min-w-0 overflow-hidden rounded-lg border border-[#eee7db] bg-white shadow-sm">
           <div className="border-b border-[#eee7db] p-4 sm:p-5">
-            <h2 className="text-xl font-semibold text-[#1f1f1f]">Lista produktów</h2>
+            <h2 className="text-xl font-semibold text-[#1f1f1f]">
+              Lista produktów
+            </h2>
             <p className="mt-1 text-sm text-[#6d675f]">
               Przy większym katalogu edytujesz tylko jeden produkt naraz.
             </p>
 
-            <form action="/admin/products" className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto_auto]">
-              <div className="relative">
+            <form
+              action="/admin/products"
+              className="mt-5 grid gap-3 grid-cols-2 @[36rem]/list:grid-cols-[minmax(0,1fr)_auto_auto] @[49rem]/list:grid-cols-[minmax(0,1fr)_12rem_auto_auto]"
+            >
+              <div className="relative col-span-full min-w-0 @[49rem]/list:col-span-1">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7a746d]"
                   aria-hidden="true"
                 />
                 <input
                   name="q"
-                  className="field-input min-h-11 py-2.5 pl-10"
+                  className="field-input min-h-11 py-2.5! pl-10!"
                   defaultValue={query}
-                  placeholder="Szukaj po ID, nazwie albo slug..."
+                  aria-label="Szukaj po ID, nazwie lub adresie URL" placeholder="ID, nazwa lub URL"
                 />
               </div>
               <select
                 name="category"
-                className="field-input min-h-11 py-2.5"
+                aria-label="Kategoria" className="field-input col-span-full min-w-0 min-h-11 py-2.5! @[36rem]/list:col-span-1"
                 defaultValue={categoryFilter}
               >
                 <option value="">Wszystkie kategorie</option>
@@ -205,8 +220,10 @@ export default async function AdminProductsPage({
                 <article
                   key={product.id}
                   className={cn(
-                    "grid gap-4 p-4 transition sm:grid-cols-[minmax(0,1fr)_140px_120px_auto] sm:items-center sm:p-5",
-                    isEdited ? "bg-[#fff7e8] ring-1 ring-inset ring-[#d7b477]" : "bg-white",
+                    "grid gap-4 p-4 transition @[26rem]/list:grid-cols-[1fr_auto] @[46rem]/list:grid-cols-[minmax(0,1fr)_120px_60px_auto] @[26rem]/list:items-center sm:p-5",
+                    isEdited
+                      ? "bg-[#fff7e8] ring-1 ring-inset ring-[#d7b477]"
+                      : "bg-white",
                   )}
                 >
                   <div className="min-w-0">
@@ -233,7 +250,7 @@ export default async function AdminProductsPage({
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-2 truncate text-sm text-[#6d675f]">
+                    <p className="mt-2 [overflow-wrap:anywhere] text-sm text-[#6d675f]">
                       {product.id} • /produkt/{product.slug}
                     </p>
                   </div>
@@ -257,11 +274,9 @@ export default async function AdminProductsPage({
 
                   <div className="text-sm">
                     <p className="text-xs font-semibold uppercase tracking-wide text-[#8a8177]">
-                      Stan
+                      Format
                     </p>
-                    <p className="mt-1 font-semibold text-[#1f1f1f]">
-                      {product.stockQuantity ?? 0}
-                    </p>
+                    <p className="mt-1 font-semibold text-[#1f1f1f]">PDF</p>
                   </div>
 
                   <div className="flex flex-wrap gap-2 sm:justify-end">
@@ -297,14 +312,15 @@ export default async function AdminProductsPage({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm">
-          <h2 className="text-xl font-semibold text-[#1f1f1f]">
-            Kategorie
-          </h2>
+          <h2 className="text-xl font-semibold text-[#1f1f1f]">Kategorie</h2>
           <p className="mt-2 text-sm leading-6 text-[#6d675f]">
             Kategorię można usunąć dopiero wtedy, gdy nie ma przypisanych
             produktów.
           </p>
-          <form action={createCategoryAction} className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <form
+            action={createCategoryAction}
+            className="mt-4 flex flex-col gap-3 sm:flex-row"
+          >
             <input
               name="categoryName"
               className="field-input"
@@ -367,26 +383,32 @@ export default async function AdminProductsPage({
         </div>
 
         <form
+          id="import"
           action={importProductsAction}
           className="rounded-lg border border-[#eee7db] bg-white p-5 shadow-sm"
         >
           <div className="flex items-center gap-3">
-            <FileSpreadsheet className="h-5 w-5 text-[#b65320]" aria-hidden="true" />
+            <FileSpreadsheet
+              className="h-5 w-5 text-[#b65320]"
+              aria-hidden="true"
+            />
             <h2 className="text-xl font-semibold text-[#1f1f1f]">
-              Import z CSV
+              Import z Excela lub CSV
             </h2>
           </div>
           <p className="mt-2 text-sm leading-6 text-[#6d675f]">
-            Wyeksportuj arkusz z Excela jako CSV UTF-8. Kolumny: name/nazwa,
-            price/cena, purchase_price/cena_zakupu, category/kategoria,
-            stock/stan, opcjonalnie sku, slug, image_url, description/opis,
-            features/cechy.
+            <a href="/api/admin/products/export" className="underline">
+              Pobierz katalog XLSX
+            </a>{" "}
+            i edytuj go w Excelu. Kolumny: name/nazwa, price/cena,
+            purchase_price/cena_zakupu, category/kategoria, opcjonalnie sku,
+            slug, image_url, description/opis, features/cechy.
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <input
               name="productsFile"
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,.csv,text/csv"
               className="field-input"
               required
             />
@@ -423,7 +445,7 @@ function ProductForm({
         </>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="product-field-pair grid gap-4 sm:grid-cols-2">
         <Field label="Slug URL">
           <input
             name="slug"
@@ -436,7 +458,7 @@ function ProductForm({
           <select
             name="category"
             className="field-input"
-            defaultValue={product?.category ?? "Dla psa"}
+            defaultValue={product?.category ?? "Na co dzień"}
           >
             {categories
               .filter((category) => category !== "Wszystkie")
@@ -467,7 +489,7 @@ function ProductForm({
         />
       ))}
 
-      <Field label="Zdjęcia produktu (WebP, maks. 5)">
+      <Field label="Okładka i strony próbne (maks. 5)">
         {product?.imageUrls?.length ? (
           <div className="mb-3 grid grid-cols-5 gap-2">
             {product.imageUrls.slice(0, 5).map((imageUrl, index) => (
@@ -486,17 +508,27 @@ function ProductForm({
             ))}
           </div>
         ) : null}
-        <ProductImageInput
-          name="images"
-          className="field-input"
-        />
+        {localMode() ? (
+          <input
+            className="field-input"
+            name="images"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+          />
+        ) : (
+          <ProductImageInput name="images" className="field-input" />
+        )}
         <span className="mt-2 block text-xs leading-5 text-[#6d675f]">
-          Wgranie nowych plików zastąpi obecną galerię. Maks. 5 plików WebP,
-          do 2 MB każdy. Bez wyboru plików obecne zdjęcia zostają.
+          Pierwszy obraz to okładka, pozostałe to strony próbne. Wybierz do 5
+          plików. Nowe pliki zastępują galerię.
         </span>
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Field label="Prywatny PDF wydania">
+        <input className="field-input" type="file" name="ebook" accept=".pdf" />
+      </Field>
+      <div className="product-field-pair grid gap-4 sm:grid-cols-2">
         <Field label="Cena">
           <SanitizedNumberInput
             name="price"
@@ -521,21 +553,9 @@ function ProductForm({
           />
           <ProductPriceHint field="purchasePrice" />
         </Field>
-        <Field
-          label="Stan magazynowy"
-          labelClassName="text-[11px] leading-4 whitespace-nowrap"
-        >
-          <SanitizedNumberInput
-            name="stockQuantity"
-            numberMode="int"
-            className="field-input"
-            defaultValue={product?.stockQuantity ?? 0}
-            required
-          />
-        </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="product-field-pair grid gap-4 sm:grid-cols-2">
         <Field label="Cena przekreślona">
           <SanitizedNumberInput
             name="compareAtPrice"
@@ -557,8 +577,8 @@ function ProductForm({
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Ocena z prawdziwych opinii">
+      <div className="product-field-pair grid gap-4 sm:grid-cols-2">
+        <Field label="Średnia ocen">
           <SanitizedNumberInput
             name="rating"
             numberMode="float"
@@ -566,7 +586,7 @@ function ProductForm({
             defaultValue={product?.rating ?? 0}
           />
         </Field>
-        <Field label="Liczba prawdziwych opinii">
+        <Field label="Liczba opinii">
           <SanitizedNumberInput
             name="reviewCount"
             numberMode="int"
@@ -643,10 +663,7 @@ function Field({
   return (
     <label className="block">
       <span
-        className={cn(
-          "text-sm font-semibold text-[#1f1f1f]",
-          labelClassName,
-        )}
+        className={cn("text-sm font-semibold text-[#1f1f1f]", labelClassName)}
       >
         {label}
       </span>

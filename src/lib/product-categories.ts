@@ -1,11 +1,6 @@
-import type { ProductCategory } from "@/types/product";
-
-export const productCategories: Array<"Wszystkie" | ProductCategory> = [
+export const productCategories = [
   "Wszystkie",
-  "Dla psa",
-  "Dla kota",
-  "Spacer i podróż",
-  "Dom",
-  "Auto",
+  "Na co dzień",
+  "Lekko i fit",
   "Zestawy",
 ];

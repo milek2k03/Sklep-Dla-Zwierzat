@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
-import { OrderForm } from "@/components/OrderForm";
-import { storeBrandName } from "@/lib/brand";
-
-export const metadata: Metadata = {
-  title: `Zamówienie | ${storeBrandName}`,
-};
-
-export default function OrderPage() {
-  return <OrderForm />;
+import { CartView } from "@/components/CartView";
+import { getPublishedProducts } from "@/lib/products";
+export const dynamic = "force-dynamic";
+export default async function Page() {
+  return (
+    <CartView
+      books={await getPublishedProducts()}
+      checkout={true}
+      preview={process.env.NODE_ENV === "development"}
+    />
+  );
 }

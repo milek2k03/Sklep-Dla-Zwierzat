@@ -5,7 +5,6 @@ import {
   getExpenseDirection,
   isExpenseCorrection,
 } from "@/lib/expenses";
-import { getReturnCondition } from "@/lib/return-conditions";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/supabase";
@@ -39,7 +38,6 @@ type PitReturnCase = ReturnCaseRow & {
 };
 type CustomerReturnRecord = {
   amount: number;
-  condition: string;
   customer: string;
   date: string;
   deliveryRefunded: boolean;
@@ -48,7 +46,6 @@ type CustomerReturnRecord = {
   orderId: string;
   orderNumber: string;
   reason: string;
-  returnToStock: string;
   status: string;
 };
 
@@ -146,6 +143,10 @@ export async function GET(request: NextRequest) {
     to,
   });
   const filename = getExportFilename(from, to);
+  if (request.nextUrl.searchParams.get("format") === "xlsx") {
+    const { excelReport } = await import("@/lib/workbook");
+    return excelReport(csv, filename, "Ewidencja PIT");
+  }
 
   return new Response(csv, {
     headers: {
@@ -251,8 +252,6 @@ function buildUnregisteredActivityCsv({
       "Kwota zwrotu",
       "Czy zwrócono koszt dostawy",
       "Powód zwrotu",
-      "Stan produktu",
-      "Czy wraca na magazyn",
       "Data zwrotu pieniędzy",
       "Status zwrotu",
       "Uwagi",
@@ -287,7 +286,10 @@ function buildUnregisteredActivityCsv({
     ["Zwroty klientów", `-${formatMoney(summary.customerRefundCorrections)}`],
     ["Przychód po zwrotach", formatMoney(summary.pitRevenue)],
     ["Koszty dodatnie", formatMoney(summary.positiveCosts)],
-    ["Korekty kosztów od dostawców", `-${formatMoney(summary.costCorrections)}`],
+    [
+      "Korekty kosztów od dostawców",
+      `-${formatMoney(summary.costCorrections)}`,
+    ],
     ["Koszty razem", formatMoney(summary.totalCosts)],
     ["Dochód", formatMoney(Math.max(0, summary.income))],
     ["Strata", formatMoney(Math.max(0, -summary.income))],
@@ -326,12 +328,11 @@ function buildUnregisteredActivityCsv({
     ["Strata", formatMoney(Math.max(0, -summary.income))],
     [],
     ["Informacyjnie - nie przenosić drugi raz do kosztów"],
-    ["Koszt zakupu sprzedanych produktów z katalogu", formatMoney(summary.productPurchaseCosts)],
-    ["Strata magazynowa / utylizacja", formatMoney(summary.inventoryLoss)],
     [
-      "Zasada",
-      "Produkt zwrócony przez klienta, który idzie do śmieci, nie tworzy drugiego kosztu; oznaczasz go jako stratę magazynową / utylizację.",
+      "Koszt zakupu sprzedanych produktów z katalogu",
+      formatMoney(summary.productPurchaseCosts),
     ],
+
     [],
     ["8. NAJWAŻNIEJSZE ZASADY"],
     ...[
@@ -410,8 +411,6 @@ function getCustomerReturnRow(record: CustomerReturnRecord) {
     formatMoney(record.amount),
     record.deliveryRefunded ? "tak" : "nie",
     record.reason,
-    record.condition,
-    record.returnToStock,
     formatDateTime(record.moneyReturnedAt),
     record.status,
     record.notes,
@@ -455,11 +454,12 @@ function getCustomerReturnRecords({
 function getReturnCaseRecord(returnCase: PitReturnCase): CustomerReturnRecord {
   const order = returnCase.orders;
   const amount = money(Number(returnCase.approved_refund_amount));
-  const deliveryRefundAmount = Number(returnCase.approved_delivery_refund_amount);
+  const deliveryRefundAmount = Number(
+    returnCase.approved_delivery_refund_amount,
+  );
 
   return {
     amount,
-    condition: getReturnCaseConditionLabel(returnCase),
     customer: order?.customer_full_name ?? "",
     date: getReturnCaseCorrectionDate(returnCase),
     deliveryRefunded:
@@ -467,13 +467,16 @@ function getReturnCaseRecord(returnCase: PitReturnCase): CustomerReturnRecord {
       (Number.isFinite(deliveryRefundAmount) && deliveryRefundAmount > 0) ||
       (order ? amount > getOrderProductsGross(order) : false),
     moneyReturnedAt: returnCase.refunded_at,
-    notes: [returnCase.case_number, returnCase.admin_notes, returnCase.stripe_refund_id]
+    notes: [
+      returnCase.case_number,
+      returnCase.admin_notes,
+      returnCase.stripe_refund_id,
+    ]
       .filter(Boolean)
       .join(" | "),
     orderId: returnCase.order_id,
     orderNumber: order?.order_number ?? "",
     reason: returnCase.customer_message ?? returnCase.admin_notes ?? "",
-    returnToStock: getReturnCaseStockLabel(returnCase),
     status: getReturnStatusLabel(returnCase),
   };
 }
@@ -484,18 +487,18 @@ function getDirectOrderRefundRecord(order: PitOrder): CustomerReturnRecord {
 
   return {
     amount,
-    condition: "wraca na magazyn",
     customer: order.customer_full_name,
     date: order.refunded_at ?? order.updated_at,
     deliveryRefunded:
       (Number.isFinite(deliveryRefundAmount) && deliveryRefundAmount > 0) ||
       amount > getOrderProductsGross(order),
     moneyReturnedAt: order.refunded_at,
-    notes: [order.refund_reason, order.stripe_refund_id].filter(Boolean).join(" | "),
+    notes: [order.refund_reason, order.stripe_refund_id]
+      .filter(Boolean)
+      .join(" | "),
     orderId: order.id,
     orderNumber: order.order_number,
     reason: order.refund_reason ?? "Anulowanie zamówienia",
-    returnToStock: "tak",
     status: "zwrócono środki",
   };
 }
@@ -504,7 +507,6 @@ function getPitSummary({
   customerReturns,
   expenses,
   orders,
-  returnCases,
 }: {
   customerReturns: CustomerReturnRecord[];
   expenses: ExpenseRow[];
@@ -539,19 +541,6 @@ function getPitSummary({
       0,
     ),
   );
-  const inventoryLoss = money(
-    returnCases.reduce((sum, returnCase) => {
-      return (
-        sum +
-        returnCase.return_case_items
-          .filter((item) => getReturnCondition(item) === "unsellable")
-          .reduce(
-            (itemsSum, item) => itemsSum + getReturnItemPurchaseLoss(item),
-            0,
-          )
-      );
-    }, 0),
-  );
   const pitRevenue = money(
     Math.max(0, revenueBeforeCorrections - customerRefundCorrections),
   );
@@ -562,7 +551,6 @@ function getPitSummary({
     costCorrections,
     customerRefundCorrections,
     income,
-    inventoryLoss,
     pitRevenue,
     positiveCosts,
     productPurchaseCosts,
@@ -578,16 +566,14 @@ function getCurrentLimitRows(
   const today = getWarsawDateKey(new Date());
   const currentMonth = today.slice(0, 7);
   const currentQuarter = getDatePeriod(`${today}T00:00:00.000Z`, "quarter");
-  const monthlyRevenue = getPeriodNetRevenueBuckets(
-    orders,
-    customerReturns,
-    "month",
-  ).get(currentMonth) ?? 0;
-  const quarterlyRevenue = getPeriodNetRevenueBuckets(
-    orders,
-    customerReturns,
-    "quarter",
-  ).get(currentQuarter) ?? 0;
+  const monthlyRevenue =
+    getPeriodNetRevenueBuckets(orders, customerReturns, "month").get(
+      currentMonth,
+    ) ?? 0;
+  const quarterlyRevenue =
+    getPeriodNetRevenueBuckets(orders, customerReturns, "quarter").get(
+      currentQuarter,
+    ) ?? 0;
   const [year] = currentQuarter.split("-Q");
   const limit = getQuarterLimit(year);
 
@@ -620,7 +606,11 @@ function getQuarterRows(
   orders: PitOrder[],
   customerReturns: CustomerReturnRecord[],
 ) {
-  const buckets = getPeriodNetRevenueBuckets(orders, customerReturns, "quarter");
+  const buckets = getPeriodNetRevenueBuckets(
+    orders,
+    customerReturns,
+    "quarter",
+  );
 
   return [...buckets.entries()].map(([period, value]) => {
     const [year, quarter] = period.split("-Q");
@@ -709,7 +699,10 @@ function getOrderRevenueBuckets(
 ) {
   return orders.filter(isProfitOrder).reduce((buckets, order) => {
     const period = getDatePeriod(getOrderSaleDate(order), periodType);
-    buckets.set(period, money((buckets.get(period) ?? 0) + Number(order.total)));
+    buckets.set(
+      period,
+      money((buckets.get(period) ?? 0) + Number(order.total)),
+    );
 
     return buckets;
   }, new Map<string, number>());
@@ -729,7 +722,10 @@ function getReturnCorrectionBuckets(
 
 function getReturnAmountByOrderId(customerReturns: CustomerReturnRecord[]) {
   return customerReturns.reduce((amounts, record) => {
-    amounts.set(record.orderId, money((amounts.get(record.orderId) ?? 0) + record.amount));
+    amounts.set(
+      record.orderId,
+      money((amounts.get(record.orderId) ?? 0) + record.amount),
+    );
 
     return amounts;
   }, new Map<string, number>());
@@ -771,7 +767,7 @@ function getReturnStatusLabel(returnCase: PitReturnCase) {
   }
 
   if (returnCase.status === "package_received") {
-    return "paczka otrzymana";
+    return "zgłoszenie przyjęte";
   }
 
   if (returnCase.status === "rejected") {
@@ -787,46 +783,6 @@ function getReturnStatusLabel(returnCase: PitReturnCase) {
   }
 
   return "paczka otrzymana";
-}
-
-function getReturnCaseConditionLabel(returnCase: PitReturnCase) {
-  const conditions = returnCase.return_case_items.map((item) =>
-    getReturnCondition(item),
-  );
-
-  if (conditions.length === 0 || conditions.includes("needs_review")) {
-    return "wymaga sprawdzenia";
-  }
-
-  if (conditions.every((condition) => condition === "sellable")) {
-    return "wraca na magazyn";
-  }
-
-  if (conditions.every((condition) => condition === "unsellable")) {
-    return "nie wraca na magazyn / do utylizacji";
-  }
-
-  return "częściowo wraca na magazyn";
-}
-
-function getReturnCaseStockLabel(returnCase: PitReturnCase) {
-  const conditions = returnCase.return_case_items.map((item) =>
-    getReturnCondition(item),
-  );
-
-  if (conditions.length === 0 || conditions.includes("needs_review")) {
-    return "wymaga sprawdzenia";
-  }
-
-  if (conditions.every((condition) => condition === "sellable")) {
-    return "tak";
-  }
-
-  if (conditions.every((condition) => condition === "unsellable")) {
-    return "nie";
-  }
-
-  return "częściowo";
 }
 
 function getOrderNotes(order: PitOrder) {
@@ -897,10 +853,6 @@ function getOrderFullRefundCorrection(order: PitOrder) {
   return money(getOrderProductsGross(order) + Number(order.delivery_cost));
 }
 
-function getReturnItemPurchaseLoss(item: PitReturnCaseItem) {
-  return money(getOrderItemUnitPurchasePrice(item.order_items) * item.quantity);
-}
-
 function getOrderItemPurchaseTotal(
   item: Pick<
     OrderItemRow,
@@ -958,7 +910,9 @@ function getOrderProductsGross(
 }
 
 function getOrderItemsDescription(items: OrderItemRow[]) {
-  return items.map((item) => `${item.product_name} x${item.quantity}`).join(" | ");
+  return items
+    .map((item) => `${item.product_name} x${item.quantity}`)
+    .join(" | ");
 }
 
 function getOrderSaleDate(order: Pick<OrderRow, "created_at" | "paid_at">) {
@@ -968,7 +922,9 @@ function getOrderSaleDate(order: Pick<OrderRow, "created_at" | "paid_at">) {
 function getReturnCaseCorrectionDate(
   returnCase: Pick<ReturnCaseRow, "created_at" | "refunded_at" | "updated_at">,
 ) {
-  return returnCase.refunded_at ?? returnCase.updated_at ?? returnCase.created_at;
+  return (
+    returnCase.refunded_at ?? returnCase.updated_at ?? returnCase.created_at
+  );
 }
 
 function isDateInRange(value: string, from: string | null, to: string | null) {
@@ -1016,7 +972,11 @@ function formatCsvRow(values: string[]) {
 }
 
 function escapeCsvValue(value: string) {
-  const escapedValue = value.replaceAll('"', '""');
+  const safe =
+    /^\s*[=+@-]/.test(value) && !/^-?\d+([,.]\d+)?$/.test(value)
+      ? String.fromCharCode(39) + value
+      : value;
+  const escapedValue = safe.replaceAll('"', '""');
 
   return `"${escapedValue}"`;
 }
@@ -1059,5 +1019,5 @@ function normalizeDateParam(value: string | null) {
 function getExportFilename(from: string | null, to: string | null) {
   const suffix = from || to ? `${from ?? "start"}_${to ?? "koniec"}` : "all";
 
-  return `pawly-ewidencja-dzialalnosci-nierejestrowanej-${suffix}.csv`;
+  return `szczypta-ewidencja-dzialalnosci-nierejestrowanej-${suffix}.csv`;
 }

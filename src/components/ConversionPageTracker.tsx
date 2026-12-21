@@ -9,7 +9,7 @@ export function ConversionPageTracker() {
   const previousPathRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const pagePath = `${window.location.pathname}${window.location.search}`;
+    const pagePath = window.location.pathname;
 
     if (previousPathRef.current === pagePath) {
       return;
@@ -20,7 +20,7 @@ export function ConversionPageTracker() {
       eventType: "page_view",
       pagePath,
       pageTitle: document.title,
-      referrer: document.referrer,
+      referrer: document.referrer.split("?")[0],
     });
   }, [pathname]);
 

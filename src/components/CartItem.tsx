@@ -6,7 +6,7 @@ import { ProductImagePlaceholder } from "@/components/ProductImagePlaceholder";
 import { QuantitySelector } from "@/components/QuantitySelector";
 import { formatPrice } from "@/lib/format";
 import { useCartStore } from "@/lib/cart-store";
-import { getAvailableStock, getStockLabel } from "@/lib/inventory";
+import { getCartLimit, getAvailabilityLabel } from "@/lib/inventory";
 import type { CartItem as CartItemType } from "@/types/cart";
 
 type CartItemProps = {
@@ -16,8 +16,8 @@ type CartItemProps = {
 export function CartItem({ item }: CartItemProps) {
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
-  const availableStock = getAvailableStock(item.product);
-  const stockLabel = getStockLabel(item.product);
+  const availableStock = getCartLimit(item.product);
+  const stockLabel = getAvailabilityLabel(item.product);
 
   return (
     <article className="grid gap-4 border-b border-[#eee7db] py-5 last:border-b-0 sm:grid-cols-[116px_1fr_auto] sm:items-center">
