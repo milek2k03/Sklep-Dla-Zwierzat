@@ -1,4 +1,5 @@
 import "server-only";
+import { storeContactEmail } from "@/lib/email/env";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { Product } from "@/types/product";
@@ -32,13 +33,11 @@ export function localHost(host: string | null) {
   );
 }
 export async function contactAddressEmail() {
-  const previous =
-    process.env.ORDER_NOTIFICATION_EMAIL || "pawlyassista@gmail.com";
   return localMode()
     ? String(
         database()
           .prepare("select value from settings where key='contact'")
-          .get()?.value ?? previous,
+          .get()?.value ?? storeContactEmail,
       )
-    : previous;
+    : storeContactEmail;
 }

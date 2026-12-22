@@ -6,6 +6,7 @@ import {
   getReturnEmailConfig,
   hasEmailEnv,
   hasReturnEmailEnv,
+  storeContactEmail,
 } from "@/lib/email/env";
 import { getResendClient } from "@/lib/email/server";
 import { formatPrice } from "@/lib/format";
@@ -52,9 +53,9 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     };
   }
 
-  const { orderNotificationEmail, storeFromEmail } = getEmailEnv();
+  const { salesNotificationEmail, storeFromEmail } = getEmailEnv();
 
-  if (!orderNotificationEmail || !storeFromEmail) {
+  if (!salesNotificationEmail || !storeFromEmail) {
     return {
       customerEmailSent: false,
       adminEmailSent: false,
@@ -82,7 +83,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
           .send({
             from: storeFromEmail,
             to: order.customer_email,
-            replyTo: orderNotificationEmail,
+            replyTo: storeContactEmail,
             subject: `Potwierdzenie zamówienia ${order.order_number}`,
             html: digital
               ? "<h1>Szczypta Ciepła</h1><p>" +
@@ -108,7 +109,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
       : resend.emails
           .send({
             from: storeFromEmail,
-            to: orderNotificationEmail,
+            to: salesNotificationEmail,
             subject: `Nowe opłacone zamówienie ${order.order_number}`,
             html: digital
               ? escapeHtml(receipt)
@@ -150,6 +151,7 @@ export async function sendShippedOrderEmail(order: PaidOrder) {
     .send({
       from: storeFromEmail,
       to: order.customer_email,
+      replyTo: storeContactEmail,
       subject: `Zamówienie ${order.order_number} zostało wysłane`,
       html: renderCustomerShippedOrderHtml(order),
       text: renderCustomerShippedOrderText(order),
@@ -176,6 +178,7 @@ export async function sendRefundedOrderEmail(order: PaidOrder) {
     .send({
       from: fromEmail,
       to: order.customer_email,
+      replyTo: storeContactEmail,
       subject: `Zamówienie ${order.order_number} zostało anulowane`,
       html: renderCustomerRefundedOrderHtml(order),
       text: renderCustomerRefundedOrderText(order),
@@ -243,6 +246,7 @@ async function sendReturnCaseEmail({
     .send({
       from: fromEmail,
       to: returnCase.orders.customer_email,
+      replyTo: storeContactEmail,
       subject,
       html: renderReturnCaseHtml({ intro, returnCase, title }),
       text: renderReturnCaseText({ intro, returnCase, title }),

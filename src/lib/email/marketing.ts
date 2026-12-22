@@ -1,3 +1,4 @@
+import { storeContactEmail } from "@/lib/email/env";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getResendClient } from "@/lib/email/server";
@@ -166,6 +167,7 @@ export async function sendMarketingCampaign(now = new Date()) {
           {
             from,
             to: recipient.email,
+            replyTo: storeContactEmail,
             subject: "Szczypta Ciepła • E-booki kulinarne",
             text,
             html,

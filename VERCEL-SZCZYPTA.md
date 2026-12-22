@@ -5,7 +5,7 @@ Plan dla gałęzi `sklep-ebook` i osobnego projektu `pawly-team-shop/szczypta-ci
 ## Przed przełączeniem
 
 1. Sprawdź projekt docelowy i gałąź przed każdym wdrożeniem. Nie umieszczaj kluczy w repozytorium.
-2. Sprawdź ustawienia Production według `.env.example`. Ustaw `NEXT_PUBLIC_APP_URL=https://www.szczyptaciepla.pl` i użyj wyłącznie kluczy projektu Supabase `sukpvedfpgylfqpegwhd`. Zweryfikuj dane kontaktowe w CMS i ustaw `ORDER_NOTIFICATION_EMAIL` na działający adres. Utwórz i sprawdź skrzynkę kontaktową przed użyciem jej jako nadawcy.
+2. Sprawdź ustawienia Production według `.env.example`. Ustaw `NEXT_PUBLIC_APP_URL=https://www.szczyptaciepla.pl` i użyj wyłącznie kluczy projektu Supabase `sukpvedfpgylfqpegwhd`. Publiczny kontakt i Reply-To pobieramy z `STORE_CONTACT_EMAIL`. Prywatny adres do powiadomień o sprzedaży ustaw w `SALES_NOTIFICATION_EMAIL`. Zmienna `ORDER_NOTIFICATION_EMAIL` pozostaje adresem alertów i adresem zapasowym dla sprzedaży.
 3. Zweryfikuj domenę w Resend i przygotuj klucze Stripe oraz podpis webhooka dla `https://www.szczyptaciepla.pl/api/stripe/webhook`. Wyłącz marketing i sprawdź harmonogram w vercel.json. Przetestuj zakup i pobranie PDF na danych testowych.
 4. Po zgodzie na publikację sprawdź wdrożenie i przypisz domeny do właściwej wersji sklepu. W Vercel ustaw przekierowanie 308 z domeny głównej na www. Sprawdź, co ma zostać pod starymi adresami Pawly, zanim zmienisz produkcję.
 
