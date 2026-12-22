@@ -75,13 +75,14 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     order.order_items.map((i) => i.product_name).join(", ");
   const message =
     "Dziękujemy za zakup! Linki są ważne przez godzinę. Nowe pobierzesz w sekcji Moje e-booki.";
-  const [customerEmailSent, adminEmailSent] = await Promise.all([
+  const [customer, admin] = await Promise.allSettled([
     order.customer_email_sent_at
       ? Promise.resolve(false)
       : resend.emails
           .send({
             from: storeFromEmail,
             to: order.customer_email,
+            replyTo: orderNotificationEmail,
             subject: `Potwierdzenie zamówienia ${order.order_number}`,
             html: digital
               ? "<h1>Szczypta Ciepła</h1><p>" +
@@ -101,7 +102,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
                 ].join("\n")
               : renderCustomerPaidOrderText(order),
           })
-          .then(() => true),
+          .then(requireAcceptedEmail),
     order.admin_email_sent_at
       ? Promise.resolve(false)
       : resend.emails
@@ -114,13 +115,22 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
               : renderAdminPaidOrderHtml(order),
             text: digital ? receipt : renderAdminPaidOrderText(order),
           })
-          .then(() => true),
+          .then(requireAcceptedEmail),
   ]);
 
   return {
-    customerEmailSent,
-    adminEmailSent,
+    customerEmailSent: customer.status === "fulfilled" && customer.value,
+    adminEmailSent: admin.status === "fulfilled" && admin.value,
   };
+}
+
+function requireAcceptedEmail(result: {
+  data: { id: string } | null;
+  error: unknown;
+}) {
+  if (result.error || !result.data?.id)
+    throw new Error("Resend did not accept email");
+  return true;
 }
 
 export async function sendShippedOrderEmail(order: PaidOrder) {
@@ -136,13 +146,15 @@ export async function sendShippedOrderEmail(order: PaidOrder) {
 
   const resend = getResendClient();
 
-  await resend.emails.send({
-    from: storeFromEmail,
-    to: order.customer_email,
-    subject: `Zamówienie ${order.order_number} zostało wysłane`,
-    html: renderCustomerShippedOrderHtml(order),
-    text: renderCustomerShippedOrderText(order),
-  });
+  await resend.emails
+    .send({
+      from: storeFromEmail,
+      to: order.customer_email,
+      subject: `Zamówienie ${order.order_number} zostało wysłane`,
+      html: renderCustomerShippedOrderHtml(order),
+      text: renderCustomerShippedOrderText(order),
+    })
+    .then(requireAcceptedEmail);
 
   return true;
 }
@@ -160,13 +172,15 @@ export async function sendRefundedOrderEmail(order: PaidOrder) {
 
   const resend = getResendClient(resendApiKey);
 
-  await resend.emails.send({
-    from: fromEmail,
-    to: order.customer_email,
-    subject: `Zamówienie ${order.order_number} zostało anulowane`,
-    html: renderCustomerRefundedOrderHtml(order),
-    text: renderCustomerRefundedOrderText(order),
-  });
+  await resend.emails
+    .send({
+      from: fromEmail,
+      to: order.customer_email,
+      subject: `Zamówienie ${order.order_number} zostało anulowane`,
+      html: renderCustomerRefundedOrderHtml(order),
+      text: renderCustomerRefundedOrderText(order),
+    })
+    .then(requireAcceptedEmail);
 
   return true;
 }
@@ -225,13 +239,15 @@ async function sendReturnCaseEmail({
 
   const resend = getResendClient(resendApiKey);
 
-  await resend.emails.send({
-    from: fromEmail,
-    to: returnCase.orders.customer_email,
-    subject,
-    html: renderReturnCaseHtml({ intro, returnCase, title }),
-    text: renderReturnCaseText({ intro, returnCase, title }),
-  });
+  await resend.emails
+    .send({
+      from: fromEmail,
+      to: returnCase.orders.customer_email,
+      subject,
+      html: renderReturnCaseHtml({ intro, returnCase, title }),
+      text: renderReturnCaseText({ intro, returnCase, title }),
+    })
+    .then(requireAcceptedEmail);
 
   return true;
 }

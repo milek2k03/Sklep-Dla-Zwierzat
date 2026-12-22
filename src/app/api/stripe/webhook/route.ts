@@ -34,6 +34,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
+    return NextResponse.json(
+      { error: "STRIPE_NOT_CONFIGURED" },
+      { status: 503 },
+    );
+  }
   const stripe = getStripeClient();
   const payload = await request.text();
   let event: Stripe.Event;
@@ -53,6 +59,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (
+    event.data.object.object !== "checkout.session" ||
+    event.data.object.metadata?.store !== "szczypta-ciepla"
+  ) {
+    return NextResponse.json({ received: true });
+  }
   if (
     event.type === "checkout.session.completed" ||
     event.type === "checkout.session.async_payment_succeeded"
@@ -83,12 +95,38 @@ async function markOrderAsPaid(session: Stripe.Checkout.Session) {
     typeof session.payment_intent === "string"
       ? session.payment_intent
       : (session.payment_intent?.id ?? null);
+  if (!orderId || !paymentIntentId || session.currency !== "pln") {
+    throw new Error("Incomplete paid Checkout session");
+  }
+  const supabase = createSupabaseServiceClient();
+  const { data: existing, error: lookupError } = await supabase
+    .from("orders")
+    .select("*, order_items(*)")
+    .eq("id", orderId)
+    .eq("stripe_checkout_session_id", session.id)
+    .single();
+  if (
+    lookupError ||
+    !existing ||
+    Math.round(Number(existing.total) * 100) !== session.amount_total
+  ) {
+    throw new Error("Checkout session does not match order");
+  }
+  if (existing.status === "paid") {
+    if (
+      !existing.refunded_at &&
+      !existing.refund_total &&
+      (!existing.customer_email_sent_at || !existing.admin_email_sent_at)
+    ) {
+      await sendPaidOrderEmailsAndMark(existing as PaidOrderRow);
+    }
+    return;
+  }
   const stripePaymentMethodType = await getStripePaymentMethodType({
     paymentIntentId,
     session,
   });
 
-  const supabase = createSupabaseServiceClient();
   const update = {
     status: "paid" as const,
     payment_method: "stripe" as const,
@@ -97,16 +135,14 @@ async function markOrderAsPaid(session: Stripe.Checkout.Session) {
     stripe_payment_intent_id: paymentIntentId,
     paid_at: new Date().toISOString(),
   };
-  let updateQuery = supabase
+  const updateQuery = supabase
     .from("orders")
     .update(update)
+    .eq("id", orderId)
+    .eq("stripe_checkout_session_id", session.id)
     .neq("status", "paid")
     .neq("status", "cancelled")
     .is("stock_restored_at", null);
-
-  updateQuery = orderId
-    ? updateQuery.eq("id", orderId)
-    : updateQuery.eq("stripe_checkout_session_id", session.id);
 
   const { data: updatedOrder, error } = await updateQuery
     .select("*, order_items(*)")
@@ -128,7 +164,7 @@ async function markOrderAsPaid(session: Stripe.Checkout.Session) {
         paymentIntentId,
       },
     });
-    return;
+    throw error;
   }
 
   if (!updatedOrder) {
@@ -179,6 +215,9 @@ async function markOrderAsPaid(session: Stripe.Checkout.Session) {
 async function sendPaidOrderEmailsAndMark(order: PaidOrderRow) {
   try {
     const result = await sendPaidOrderEmails(order);
+    const incomplete =
+      (!order.customer_email_sent_at && !result.customerEmailSent) ||
+      (!order.admin_email_sent_at && !result.adminEmailSent);
     const update: Database["public"]["Tables"]["orders"]["Update"] = {};
     const sentAt = new Date().toISOString();
 
@@ -191,6 +230,7 @@ async function sendPaidOrderEmailsAndMark(order: PaidOrderRow) {
     }
 
     if (Object.keys(update).length === 0) {
+      if (incomplete) throw new Error("Order email was not accepted");
       return;
     }
 
@@ -212,7 +252,7 @@ async function sendPaidOrderEmailsAndMark(order: PaidOrderRow) {
           update,
         },
       });
-      return;
+      throw error;
     }
 
     await recordOrderEvent({
@@ -222,6 +262,7 @@ async function sendPaidOrderEmailsAndMark(order: PaidOrderRow) {
       message: "Wysłano e-mail po opłaceniu zamówienia.",
       metadata: update,
     });
+    if (incomplete) throw new Error("Order email was partially accepted");
   } catch (error) {
     console.error("Failed to send paid order emails", error);
     await notifyAdminError({
@@ -233,6 +274,7 @@ async function sendPaidOrderEmailsAndMark(order: PaidOrderRow) {
         orderNumber: order.order_number,
       },
     });
+    throw error;
   }
 }
 

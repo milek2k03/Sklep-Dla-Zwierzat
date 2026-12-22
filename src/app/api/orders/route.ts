@@ -19,6 +19,7 @@ import { expireUnpaidOrders } from "@/lib/orders/expire-unpaid";
 import { normalizeDiscountCode } from "@/lib/discounts";
 import { getPublishedProducts } from "@/lib/products";
 import { getStripeEnv, hasStripeCheckoutEnv } from "@/lib/stripe/env";
+import { hasEmailEnv } from "@/lib/email/env";
 import { getStripeClient } from "@/lib/stripe/server";
 import { hasSupabaseServiceEnv } from "@/lib/supabase/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -153,11 +154,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!hasStripeCheckoutEnv()) {
+  if (
+    !hasStripeCheckoutEnv() ||
+    !getStripeEnv().webhookSecret ||
+    !hasEmailEnv()
+  ) {
     return NextResponse.json(
       {
-        error: "STRIPE_NOT_CONFIGURED",
-        message: "Stripe nie jest jeszcze skonfigurowany.",
+        error: "CHECKOUT_NOT_CONFIGURED",
+        message: "Sprzedaż e-booków jest chwilowo niedostępna.",
       },
       { status: 503 },
     );
@@ -319,9 +324,24 @@ export async function POST(request: NextRequest) {
   try {
     checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
+      locale: "pl",
+      payment_method_types: ["card", "blik"],
+      branding_settings: {
+        display_name: "Szczypta Ciepła",
+        background_color: "#fffaf4",
+        button_color: "#99462c",
+      },
+      payment_intent_data: {
+        description: "Szczypta Ciepła · " + insertedOrder.order_number,
+        metadata: {
+          store: "szczypta-ciepla",
+          order_id: insertedOrder.order_id,
+        },
+      },
       client_reference_id: insertedOrder.order_number,
       customer_email: order.customer.email,
       metadata: {
+        store: "szczypta-ciepla",
         order_id: insertedOrder.order_id,
         order_number: insertedOrder.order_number,
         ...(parsedPayload.data.conversion
