@@ -44,7 +44,9 @@ export default async function Success({
           <ClearPaidCart />
           <h1>Dziękujemy za zakup!</h1>
           <p>
-            Zamówienie {order?.order_number} · Dostęp do pliku potwierdzisz kodem e-mail. Link znajdziesz też w sekcji Moje e-booki.
+            Zamówienie {order?.order_number} · Sprawdź pocztę. PDF w załączniku
+            otworzysz bez kodu. Przy większych plikach otrzymasz linki.
+            Pobieranie przez stronę wymaga potwierdzenia kodem e-mail.
           </p>
           {links.map((l) => (
             <p key={l.url}>
@@ -56,8 +58,8 @@ export default async function Success({
         <>
           <h1>Potwierdzenie zamówienia</h1>
           <p>
-            Po potwierdzeniu płatności link do pobrania PDF znajdziesz w
-            wiadomości e-mail. Możesz też sprawdzić status swojego zamówienia.
+            Po potwierdzeniu płatności wyślemy e-mail z załącznikiem PDF
+            lub linkiem do pobrania większych plików.
           </p>
         </>
       )}

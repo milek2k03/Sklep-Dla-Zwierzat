@@ -1,4 +1,4 @@
-import { downloadLinks } from "@/lib/downloads";
+import { downloadLinks, pdfAttachments } from "@/lib/downloads";
 import { getDeliveryOption } from "@/lib/delivery";
 import { storeBrandName } from "@/lib/brand";
 import {
@@ -63,9 +63,17 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
   }
 
   const resend = getResendClient();
-  const links = order.customer_email_sent_at ? [] : await downloadLinks(order);
   const digital = order.delivery_method === "pdf";
-  if (digital && !order.customer_email_sent_at && !links.length)
+  const deliver = digital && !order.customer_email_sent_at;
+  const attachments = deliver
+    ? await pdfAttachments(order).catch(() => {
+        console.error("Could not prepare PDF attachments", order.id);
+        return [];
+      })
+    : [];
+  const links =
+    deliver && !attachments.length ? await downloadLinks(order) : [];
+  if (deliver && !attachments.length && !links.length)
     throw Error("Missing downloads");
   const receipt =
     "Zamówienie " +
@@ -74,8 +82,13 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     formatPrice(Number(order.total)) +
     " · " +
     order.order_items.map((i) => i.product_name).join(", ");
-  const message =
-    "Dziękujemy za zakup! Otwórz link i poproś o kod na adres e-mail użyty przy zakupie. Kod jest ważny 10 minut. Twoja kopia PDF zawiera ten adres na każdej stronie.";
+  const message = attachments.length
+    ? "Dziękujemy za zakup! " +
+      (attachments.length === 1
+        ? "Twój e-book znajdziesz w załączniku PDF."
+        : "Twoje e-booki znajdziesz w załącznikach PDF.") +
+      " Każda strona zawiera Twój adres e-mail. Zachowaj pliki do własnego użytku. Smacznego!"
+    : "Dziękujemy za zakup! Aby pobrać PDF, otwórz link i poproś o kod na adres e-mail użyty przy zakupie. Kod jest ważny 10 minut. Każda strona zawiera Twój adres e-mail.";
   const [customer, admin] = await Promise.allSettled([
     order.customer_email_sent_at
       ? Promise.resolve(false)
@@ -84,6 +97,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
             from: storeFromEmail,
             to: order.customer_email,
             replyTo: storeContactEmail,
+            ...(attachments.length ? { attachments } : {}),
             subject: `Potwierdzenie zamówienia ${order.order_number}`,
             html: digital
               ? "<h1>Szczypta Ciepła</h1><p>" +

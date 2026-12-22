@@ -100,7 +100,8 @@ export function CartView({
               <strong>{formatPrice(total)}</strong>
             </div>
             <p>
-              Link do pobrania otrzymasz e-mailem po potwierdzeniu płatności.
+              Po płatności wyślemy PDF w załączniku e-mail. Przy większych
+              zamówieniach otrzymasz linki do pobrania.
             </p>
           </div>
           {selected.some((b) => !canBuyBook(b)) ? (
@@ -131,7 +132,7 @@ export function CartView({
               </label>
                 <p>
                   Na każdej stronie PDF umieścimy adres e-mail podany przy zakupie.
-                  Wyślemy na niego również kod dostępu.
+                  Kod dostępu jest potrzebny tylko do pobierania przez stronę.
                 </p>
                 <label>
                 <input name="termsAccepted" type="checkbox" required />{" "}

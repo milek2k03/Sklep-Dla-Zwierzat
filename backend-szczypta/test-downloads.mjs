@@ -150,3 +150,67 @@ assert.deepEqual(await mocks.downloadLinks(order), []);
 console.log(
   "PASS: recipient, OTP limits and replay, browser trust, refunds, watermark on every page",
 );
+
+// Exercise the real order templates with a simulated Resend transport.
+load("src/lib/format.ts");
+load("src/lib/email/order-emails.ts");
+Object.assign(mocks, {
+  hasEmailEnv: () => true,
+  getEmailEnv: () => ({
+    storeFromEmail: "sender@example.org",
+    salesNotificationEmail: "admin@example.org",
+  }),
+});
+Object.assign(order, { status: "paid", total: 2, order_number: "TEST" });
+messages.length = 0;
+await mocks.sendPaidOrderEmails(order);
+assert.equal(messages.length, 2);
+const buyer = messages.find((m) => m.to === order.customer_email);
+assert.equal(buyer.attachments.length, 1);
+assert.equal(buyer.attachments[0].filename, "test.pdf");
+assert(!buyer.html.includes("/pobierz/") && !buyer.text.includes("/pobierz/"));
+assert(!messages.find((m) => m.to === "admin@example.org").attachments);
+assert.equal(typeof buyer.attachments[0].content, "string");
+const attachmentBytes = Buffer.from(buyer.attachments[0].content, "base64");
+assert.deepEqual(attachmentBytes.slice(0, 4), Buffer.from("%PDF"));
+const attached = await PDFDocument.load(attachmentBytes);
+for (const page of attached.getPages()) {
+  assert(
+    page.node
+      .Contents()
+      .asArray()
+      .some((ref) =>
+        inflateSync(attached.context.lookup(ref).contents)
+          .toString()
+          .includes(
+            Buffer.from(order.customer_email).toString("hex").toUpperCase(),
+          ),
+      ),
+  );
+}
+order.order_items.push({
+  ...order.order_items[0],
+  id: randomUUID(),
+  product_slug: "other",
+});
+assert.equal((await mocks.pdfAttachments(order)).length, 2);
+messages.length = 0;
+const regular = db.storage.from;
+db.storage.from = () => ({
+  download: async (file) =>
+    file === "other.pdf" ? { data: { size: 17000000 } } : regular().download(),
+});
+await mocks.sendPaidOrderEmails(order);
+assert(!messages[0].attachments);
+assert.equal(messages[0].text.match(/\/pobierz\//g).length, 2);
+order.customer_email_sent_at = "2026-01-02";
+messages.length = 0;
+await mocks.sendPaidOrderEmails(order);
+assert.equal(messages.length, 1);
+assert.equal(messages[0].to, "admin@example.org");
+order.customer_email_sent_at = null;
+order.refund_total = 2;
+await assert.rejects(mocks.sendPaidOrderEmails(order), /Missing downloads/);
+console.log(
+  "PASS: watermarked customer attachments, multi-book fallback, admin isolation, retries and refunds",
+);

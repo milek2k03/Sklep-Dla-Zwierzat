@@ -43,8 +43,8 @@ export default async function Book({ params }: Props) {
             ))}
           </ul>
           <p>
-            Po potwierdzeniu płatności otrzymasz e-mailem link do pobrania PDF.
-            Korzystaj na telefonie, tablecie lub komputerze.
+            Po opłaceniu zamówienia otrzymasz PDF w załączniku e-mail.
+            Przy większych plikach wyślemy bezpieczny link do pobrania.
           </p>
         </article>
       </div>

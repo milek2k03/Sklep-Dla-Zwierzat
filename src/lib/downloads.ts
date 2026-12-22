@@ -1,7 +1,9 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { localMode, folder } from "./local-db";
+import { localMode, folder, privateFolder } from "./local-db";
+import { readFile } from "node:fs/promises";
+import { watermark } from "./watermark";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -63,6 +65,53 @@ export async function downloadLinks(order: Purchase) {
     name: i.product_name,
     url: base + "/pobierz/" + ticket(order, i.id),
   }));
+}
+
+export async function personalizedPdf(
+  slug: string,
+  email: string,
+  limit = Infinity,
+) {
+  if (!/^[a-z0-9-]+$/.test(slug)) throw Error("Invalid edition");
+  const file = slug + ".pdf";
+  const source = localMode()
+    ? new Blob([new Uint8Array(await readFile(path.join(privateFolder, file)))])
+    : (
+        await createSupabaseServiceClient()
+          .storage.from("ebooks")
+          .download(file)
+      ).data;
+  if (!source) throw Error("Missing file");
+  if (source.size > limit) return null;
+  const bytes = await watermark(
+    new Uint8Array(await source.arrayBuffer()),
+    email,
+  );
+  return bytes.byteLength <= limit ? bytes : null;
+}
+
+export async function pdfAttachments(order: Purchase) {
+  if (!paid(order) || order.customer_email_sent_at) return [];
+  // Leave room for Base64 and MIME. Never deliver a partial set of books.
+  let remaining = 17_000_000;
+  const files = [];
+  for (const item of order.order_items) {
+    const pdf = await personalizedPdf(
+      item.product_slug,
+      order.customer_email,
+      remaining,
+    );
+    if (!pdf) return [];
+    remaining -= pdf.byteLength;
+    files.push({
+      filename: item.product_slug + ".pdf",
+      content: Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength).toString(
+        "base64",
+      ),
+      contentType: "application/pdf",
+    });
+  }
+  return files;
 }
 export async function purchase(token: string) {
   if (
