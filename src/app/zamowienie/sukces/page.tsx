@@ -44,8 +44,7 @@ export default async function Success({
           <ClearPaidCart />
           <h1>Dziękujemy za zakup!</h1>
           <p>
-            Zamówienie {order?.order_number} · Linki są ważne przez godzinę.
-            Kolejne znajdziesz w sekcji Moje e-booki.
+            Zamówienie {order?.order_number} · Dostęp do pliku potwierdzisz kodem e-mail. Link znajdziesz też w sekcji Moje e-booki.
           </p>
           {links.map((l) => (
             <p key={l.url}>

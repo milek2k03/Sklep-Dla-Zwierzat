@@ -129,7 +129,11 @@ export function CartView({
                 Kod rabatowy (opcjonalnie)
                 <input name="discountCode" maxLength={40} />
               </label>
-              <label>
+                <p>
+                  Na każdej stronie PDF umieścimy adres e-mail podany przy zakupie.
+                  Wyślemy na niego również kod dostępu.
+                </p>
+                <label>
                 <input name="termsAccepted" type="checkbox" required />{" "}
                 Akceptuję <Link href="/regulamin">regulamin</Link> i proszę o
                 dostęp do PDF po opłaceniu zamówienia.

@@ -75,7 +75,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     " · " +
     order.order_items.map((i) => i.product_name).join(", ");
   const message =
-    "Dziękujemy za zakup! Linki są ważne przez godzinę. Nowe pobierzesz w sekcji Moje e-booki.";
+    "Dziękujemy za zakup! Otwórz link i poproś o kod na adres e-mail użyty przy zakupie. Kod jest ważny 10 minut. Twoja kopia PDF zawiera ten adres na każdej stronie.";
   const [customer, admin] = await Promise.allSettled([
     order.customer_email_sent_at
       ? Promise.resolve(false)

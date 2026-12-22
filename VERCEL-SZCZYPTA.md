@@ -2,6 +2,12 @@
 
 Plan dla gałęzi `sklep-ebook` i osobnego projektu `pawly-team-shop/szczypta-ciepla`. Docelowy adres to `https://www.szczyptaciepla.pl`. Projekt `sklep-dla-zwierzat` pozostaje niezależny.
 
+## Dostęp do PDF
+
+Ustaw na serwerze `EBOOK_ACCESS_SECRET` z co najmniej 32 losowych bajtów zapisanych w formacie hex. Zmiana sekretu unieważnia dotychczasowe linki i zapamiętane przeglądarki. Nowe linki można uzyskać w sekcji Moje e-booki. Pliki źródłowe w prywatnym zasobniku `ebooks` powinny być niezabezpieczonymi hasłem plikami PDF.
+
+W trybie lokalnym bez usług zewnętrznych kod testowy trafia do `.books/kod-pdf.txt`. W środowisku sklepu kod wysyła Resend. Testy dostępu uruchom poleceniem `npm run test:backend`.
+
 ## Przed przełączeniem
 
 1. Sprawdź projekt docelowy i gałąź przed każdym wdrożeniem. Nie umieszczaj kluczy w repozytorium.

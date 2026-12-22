@@ -20,7 +20,11 @@ type ConversionPayload = {
 };
 
 export function trackConversionEvent(payload: ConversionPayload) {
-  if (typeof window === "undefined" || isAdminPath(window.location.pathname)) {
+  if (
+    typeof window === "undefined" ||
+    isAdminPath(window.location.pathname) ||
+    window.location.pathname.startsWith("/pobierz/")
+  ) {
     return;
   }
 

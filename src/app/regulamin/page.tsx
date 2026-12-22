@@ -56,7 +56,7 @@ export default async function TermsPage() {
     {
       title: "5. Dostęp do plików",
       content: [
-        "Po potwierdzeniu płatności sklep udostępnia PDF na stronie potwierdzenia oraz wysyła link e-mailem. Link wygasa po godzinie. Aby uzyskać nowy, otwórz Moje e-booki i wpisz dane zamówienia.",
+        "Po potwierdzeniu płatności link do e-booka znajdziesz w e-mailu, na stronie potwierdzenia oraz w sekcji Moje e-booki. Dostęp potwierdzisz kodem wysłanym na adres podany przy zakupie. Kod jest ważny 10 minut. Możesz zapamiętać przeglądarkę na 30 dni. Na każdej stronie pobranego PDF umieszczamy adres e-mail kupującego.",
         "Do korzystania z e-booka potrzebujesz czytnika PDF.",
       ],
     },
