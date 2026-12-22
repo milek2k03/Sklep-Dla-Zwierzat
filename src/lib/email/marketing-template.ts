@@ -58,7 +58,7 @@ export function buildMarketingEmail({
   postalAddress: string;
   isTest?: boolean;
 }) {
-  const catalogUrl = new URL("/produkty", origin).toString();
+  const catalogUrl = new URL("/#ebooki", origin).toString();
   const priceFormatter = new Intl.NumberFormat("pl-PL", {
     style: "currency",
     currency: "PLN",

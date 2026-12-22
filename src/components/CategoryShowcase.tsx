@@ -13,37 +13,37 @@ const categories: Array<{
   {
     title: "Dla psa",
     description: "Akcesoria na spacery, do auta i do domu.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Dog,
   },
   {
     title: "Dla kota",
     description: "Miski, maty i dodatki do codziennego użycia.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Cat,
   },
   {
     title: "Spacer i podróż",
     description: "Miski, organizery i drobiazgi na wyjście.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Luggage,
   },
   {
     title: "Auto",
     description: "Pokrowce i dodatki do przewożenia pupila.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Car,
   },
   {
     title: "Dom",
     description: "Maty, ręczniki i akcesoria do karmienia.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Home,
   },
   {
     title: "Zestawy",
     description: "Pakiety produktów dobrane do jednej potrzeby.",
-    href: "/produkty",
+    href: "/#ebooki",
     icon: Package,
   },
 ];
@@ -61,7 +61,7 @@ export function CategoryShowcase() {
           </h2>
         </div>
         <Link
-          href="/produkty"
+          href="/#ebooki"
           className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-[#1f1f1f] transition hover:text-[#b65320]"
         >
           Zobacz cały sklep

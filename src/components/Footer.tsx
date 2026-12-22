@@ -9,7 +9,11 @@ export function Footer() {
         <Link className="signature" href="/">
           Szczypta Ciepła.
         </Link>
-        <Link href="/produkty">E-booki</Link>
+        {p === "/" ? (
+          <a href="#ebooki">E-booki</a>
+        ) : (
+          <Link href="/#ebooki">E-booki</Link>
+        )}
         <Link href="/konto">Moje e-booki</Link>
         {p === "/" ? (
           <a href="#kontakt">Kontakt</a>

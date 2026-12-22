@@ -206,6 +206,9 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   font-size: clamp(42px, 6.6vw, 88px);
   margin-bottom: 0.52em;
 }
+#ebooki details {
+  margin-bottom: 1.2em;
+}
 .shelf,
 .spread {
   display: grid;

@@ -363,7 +363,7 @@ export function OrderForm() {
               </div>
 
               <Link
-                href="/produkty"
+                href="/#ebooki"
                 className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#1f1f1f] px-6 text-sm font-semibold text-white transition hover:bg-[#34302d]"
               >
                 Wróć do produktów
@@ -390,7 +390,7 @@ export function OrderForm() {
             Formularz zamówienia pojawi się po dodaniu produktów do koszyka.
           </p>
           <Link
-            href="/produkty"
+            href="/#ebooki"
             className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-[#1f1f1f] px-6 text-sm font-semibold text-white transition hover:bg-[#34302d]"
           >
             Zobacz produkty

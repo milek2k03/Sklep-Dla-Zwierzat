@@ -5,21 +5,80 @@ import { getPublishedProducts } from "@/lib/products";
 import { Hero } from "@/components/Hero";
 import { ProductCard } from "@/components/ProductCard";
 export const dynamic = "force-dynamic";
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; kategoria?: string }>;
+}) {
+  const params = await searchParams;
+  const q = String(params.q || ""),
+    kategoria = String(params.kategoria || "");
+  const normalize = (text: string) =>
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replaceAll("ł", "l");
   const books = await getPublishedProducts();
+  const list = books.filter(
+    (b) =>
+      (!kategoria || b.category === kategoria) &&
+      normalize([b.name, b.description, ...b.features].join(" ")).includes(
+        normalize(q.trim()),
+      ),
+  );
   return (
     <>
       <Hero books={books.slice(0, 2)} />
-      {books.length > 0 && (
-        <section id="ebooki" className="wrap paper">
-          <h2>Poznaj nasze e-booki</h2>
-          <div className="shelf">
-            {books.map((book) => (
-              <ProductCard key={book.slug} book={book} />
-            ))}
-          </div>
-        </section>
-      )}
+      <section id="ebooki" className="wrap paper">
+        {books.length ? (
+          <>
+            <h2>Poznaj nasze e-booki</h2>
+            <details open={Boolean(q || kategoria)}>
+              <summary>Szukaj i filtruj</summary>
+              <form action="/#ebooki" method="get" className="filters">
+                <input
+                  aria-label="Szukaj"
+                  name="q"
+                  placeholder="Szukaj w serii"
+                  defaultValue={q}
+                />
+                <select
+                  aria-label="Kategoria"
+                  name="kategoria"
+                  defaultValue={kategoria}
+                >
+                  <option value="">Wszystkie kategorie</option>
+                  {Array.from(new Set(books.map((b) => b.category))).map(
+                    (c) => (
+                      <option key={c}>{c}</option>
+                    ),
+                  )}
+                </select>
+                <button className="cta">Szukaj</button>
+              </form>
+            </details>
+            <div className="shelf">
+              {list.map((book) => (
+                <ProductCard key={book.slug} book={book} />
+              ))}
+            </div>
+            {!list.length && (
+              <p>
+                Brak wyników. <Link href="/#ebooki">Pokaż wszystkie e-booki</Link>
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <h2>E-booki już wkrótce</h2>
+            <p>
+              Tu znajdziesz nasze pierwsze e-booki z przepisami i planami
+              posiłków.
+            </p>
+          </>
+        )}
+      </section>
       <About hasBooks={books.length > 0} />
       <Contact />
     </>

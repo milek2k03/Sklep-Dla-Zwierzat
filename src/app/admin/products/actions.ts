@@ -360,7 +360,6 @@ async function parseProductFormOrRedirect(formData: FormData) {
 
 function revalidateProductPaths(slug: string) {
   revalidatePath("/");
-  revalidatePath("/produkty");
   revalidatePath(`/produkt/${slug}`);
   revalidatePath("/admin/products");
 }

@@ -74,7 +74,7 @@ export function CartView({
       ) : !selected.length ? (
         <>
           <p>Twój koszyk jest pusty.</p>
-          <Link className="cta" href="/produkty">
+          <Link className="cta" href="/#ebooki">
             Zobacz e-booki
           </Link>
         </>

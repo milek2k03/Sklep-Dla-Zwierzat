@@ -117,7 +117,7 @@ export function ProductGrid({
   const handleFilterChange = (filter: CatalogFilter) => {
     setActiveFilter(filter);
     setActiveSearchQuery("");
-    router.replace("/produkty", { scroll: false });
+    router.replace("/#ebooki", { scroll: false });
   };
 
   return (
@@ -223,7 +223,7 @@ export function ProductGrid({
           </p>
           {activeSearchQuery ? (
             <Link
-              href="/produkty"
+              href="/#ebooki"
               onClick={() => setActiveSearchQuery("")}
               className="mt-5 text-sm font-semibold text-[#b65320] underline decoration-[#d8b7a1] underline-offset-4"
             >
