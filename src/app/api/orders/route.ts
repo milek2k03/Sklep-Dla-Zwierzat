@@ -174,6 +174,7 @@ export async function POST(request: NextRequest) {
   try {
     const productCatalog = await getPublishedProducts({
       fallback: false,
+      includeAdminTests: true,
       includePurchasePrice: true,
     });
     const discountCode = normalizeDiscountCode(parsedPayload.data.discountCode);

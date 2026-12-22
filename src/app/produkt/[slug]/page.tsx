@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function Book({ params }: Props) {
   const { slug } = await params;
-  const all = await getPublishedProducts();
+  const all = await getPublishedProducts({ includeAdminTests: true });
   const book = all.find((b) => b.slug === slug);
   if (!book) notFound();
   return (

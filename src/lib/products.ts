@@ -1,3 +1,4 @@
+import { getAdminSession } from "@/lib/supabase/admin";
 import type { Product } from "@/types/product";
 import { productCategories } from "@/lib/product-categories";
 import { hasSupabaseBrowserEnv } from "@/lib/supabase/env";
@@ -110,6 +111,7 @@ export async function getProductCategories() {
 }
 
 export async function getPublishedProducts(options?: {
+  includeAdminTests?: boolean;
   fallback?: boolean;
   includePurchasePrice?: boolean;
 }) {
@@ -147,8 +149,12 @@ export async function getPublishedProducts(options?: {
       return useFallback ? getFallbackProducts(includePurchasePrice) : [];
     }
 
+    const showTests =
+      options?.includeAdminTests &&
+      data.some((row) => row.sku.startsWith("SC-TEST-")) &&
+      (await getAdminSession()).status === "admin";
     return data
-      .filter((row) => row.sku.startsWith("SC-"))
+      .filter((row) => row.sku.startsWith("SC-") && (showTests || !row.sku.startsWith("SC-TEST-")))
       .map((row) => mapProductRow(row, { includePurchasePrice }));
   } catch {
     return useFallback ? getFallbackProducts(includePurchasePrice) : [];
