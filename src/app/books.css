@@ -47,6 +47,13 @@ body {
 .mast nav :is(a:hover, .active) {
   border-color: var(--olive);
 }
+body:has(#o-marce:target, #kontakt:target) .mast nav .active:not(:hover) {
+  border-color: transparent;
+}
+body:has(#o-marce:target) .mast a[href="#o-marce"],
+body:has(#kontakt:target) .mast a[href="#kontakt"] {
+  border-color: var(--olive);
+}
 .bag {
   position: relative;
 }
@@ -73,13 +80,6 @@ body {
   background:
     linear-gradient(90deg, #fffaf4 5%, #fffaf4ef 22%, transparent 46%),
     url(/images/5cef.webp) center/cover;
-}
-main:has(> .hero:only-child) {
-  display: grid;
-}
-.hero:only-child {
-  display: grid;
-  align-items: center;
 }
 .hero .wrap {
   position: relative;
@@ -322,7 +322,20 @@ main:has(> .hero:only-child) {
 .spread .cover {
   max-height: 680px;
 }
-.spread h1 {
+#o-marce,
+#kontakt {
+  border-top: 1px solid var(--line);
+  align-items: center;
+}
+#kontakt {
+  overflow-wrap: anywhere;
+}
+#kontakt .subtitle {
+  margin-bottom: 0;
+}
+.spread h1,
+#o-marce h2,
+#kontakt h2 {
   font-size: clamp(46px, 6vw, 84px);
 }
 .paper .subtitle {

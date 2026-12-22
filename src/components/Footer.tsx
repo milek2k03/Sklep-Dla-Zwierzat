@@ -11,7 +11,11 @@ export function Footer() {
         </Link>
         <Link href="/produkty">E-booki</Link>
         <Link href="/konto">Moje e-booki</Link>
-        <Link href="/kontakt">Kontakt</Link>
+        {p === "/" ? (
+          <a href="#kontakt">Kontakt</a>
+        ) : (
+          <Link href="/#kontakt">Kontakt</Link>
+        )}
         <Link href="/regulamin">Regulamin</Link>
         <Link href="/polityka-prywatnosci">Prywatność</Link>
       </div>

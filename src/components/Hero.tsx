@@ -31,9 +31,9 @@ export function Hero({ books }: { books: Product[] }) {
                 <br />
                 e-bookami kulinarnymi.
               </p>
-              <Link className="cta" href="/o-marce">
+              <a className="cta" href="#o-marce">
                 Poznaj nas
-              </Link>
+              </a>
             </>
           )}
         </div>

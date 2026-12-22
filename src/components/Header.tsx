@@ -22,24 +22,29 @@ export function Header() {
           Szczypta Ciepła.
         </Link>
         <nav id="menu" className={open ? "shown" : ""}>
-          {[
-            ["/produkty", "E-booki"],
-            ["/o-marce", "O marce"],
-            ["/kontakt", "Kontakt"],
-          ].map(([url, title], i) => (
-            <Link
-              key={url}
-              className={
-                path === url ||
-                (!i && (path === "/" || path.startsWith("/produkt/")))
-                  ? "active"
-                  : ""
-              }
-              href={url}
-            >
-              {title}
-            </Link>
-          ))}
+          <Link
+            href="/produkty"
+            className={
+              path === "/" ||
+              path === "/produkty" ||
+              path.startsWith("/produkt/")
+                ? "active"
+                : ""
+            }
+          >
+            E-booki
+          </Link>
+          {path === "/" ? (
+            <>
+              <a href="#o-marce">O marce</a>
+              <a href="#kontakt">Kontakt</a>
+            </>
+          ) : (
+            <>
+              <Link href="/#o-marce">O marce</Link>
+              <Link href="/#kontakt">Kontakt</Link>
+            </>
+          )}
         </nav>
         <Link
           className="bag"

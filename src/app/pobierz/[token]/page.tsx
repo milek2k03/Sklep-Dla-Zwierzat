@@ -111,7 +111,7 @@ export default async function Page({
             </form>
           </>
         )}
-        <Link href="/kontakt">Potrzebujesz pomocy?</Link>
+        <Link href="/#kontakt">Potrzebujesz pomocy?</Link>
       </div>
     </section>
   );
