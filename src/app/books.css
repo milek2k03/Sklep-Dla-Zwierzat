@@ -14,10 +14,16 @@ body {
   width: min(90.5%, clamp(1220px, 62vw, 1480px));
   margin-inline: auto;
 }
+html:has(.mast) {
+  --mast-height: clamp(72px, 7.2vw, 96px);
+  scroll-padding-top: calc(var(--mast-height) + 1px);
+}
 .mast {
   border-bottom: 1px solid var(--line);
-  position: relative;
-  z-index: 5;
+  position: sticky;
+  top: 0;
+  background: var(--background);
+  z-index: 30;
 }
 .mast .wrap,
 .foot .wrap,
@@ -28,7 +34,7 @@ body {
   align-items: center;
 }
 .mast .wrap {
-  height: clamp(72px, 7.2vw, 96px);
+  height: var(--mast-height);
   justify-content: space-between;
 }
 .signature {
@@ -365,8 +371,10 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   outline-offset: 4px;
 }
 @media (max-width: 740px) {
+  html:has(.mast) {
+    --mast-height: 65px;
+  }
   .mast .wrap {
-    height: 65px;
     gap: 14px;
   }
   .signature {
