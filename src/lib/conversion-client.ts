@@ -65,6 +65,7 @@ export function trackConversionEvent(payload: ConversionPayload) {
 }
 
 export function getConversionIdentity() {
+  try {if(!localStorage.getItem("sc-consent")?.startsWith("y"))return null}catch{return null}
   if (typeof window === "undefined") {
     return null;
   }

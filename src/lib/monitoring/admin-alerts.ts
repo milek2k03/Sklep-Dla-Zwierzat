@@ -31,7 +31,7 @@ export async function notifyAdminError({
     await resend.emails.send({
       from: storeFromEmail,
       to: orderNotificationEmail,
-      subject: `[Pawly Alert] ${title}`,
+      subject: `[Szczypta Ciepła • Alert] ${title}`,
       html: renderAdminErrorEmail({ context, error, source, title }),
       text: renderAdminErrorText({ context, error, source, title }),
     });
@@ -61,7 +61,7 @@ function renderAdminErrorEmail({
     <div style="margin:0;padding:24px;background:#f7f2ea;font-family:Arial,sans-serif;color:#1f1f1f;">
       <div style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e8ddce;border-radius:12px;overflow:hidden;">
         <div style="padding:20px 24px;background:#1f1f1f;color:#fff;">
-          <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f6a056;">Pawly Alert</div>
+          <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f6a056;">Szczypta Ciepła • Alert</div>
           <h1 style="margin:8px 0 0;font-size:22px;line-height:1.3;">${escapeHtml(title)}</h1>
         </div>
         <div style="padding:24px;">
@@ -106,7 +106,7 @@ function renderAdminErrorText({
   title: string;
 }) {
   return [
-    `Pawly Alert: ${title}`,
+    `Szczypta Ciepła • Alert: ${title}`,
     `Źródło: ${source}`,
     `Czas: ${new Date().toISOString()}`,
     error ? `Błąd:\n${serializeUnknown(error)}` : "",

@@ -645,7 +645,7 @@ export function OrderForm() {
                             htmlFor="marketing-consent"
                             className="cursor-pointer"
                           >
-                            Chcę otrzymywać od Pawly na podany adres e-mail
+                            Chcę otrzymywać od Szczypty Ciepła na podany adres e-mail
                             informacje o limitowanych okazjach, najlepszych
                             promocjach, kodach rabatowych i produktach.
                           </label>

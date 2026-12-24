@@ -214,3 +214,98 @@ await assert.rejects(mocks.sendPaidOrderEmails(order), /Missing downloads/);
 console.log(
   "PASS: watermarked customer attachments, multi-book fallback, admin isolation, retries and refunds",
 );
+
+// Verify the signed webhook through PDF generation with no external requests.
+const Stripe = require("stripe");
+const stripe = new Stripe("sk_test_mock");
+process.env.STRIPE_SECRET_KEY = "sk_test_mock";
+process.env.STRIPE_WEBHOOK_SECRET = randomUUID();
+load("src/app/api/stripe/webhook/route.ts");
+Object.assign(mocks, {
+  hasSupabaseServiceEnv: () => true,
+  getStripeClient: () => ({
+    webhooks: stripe.webhooks,
+    paymentIntents: {
+      retrieve: async () => ({ payment_method: { type: "card" } }),
+    },
+  }),
+  getStripeWebhookSecret: () => process.env.STRIPE_WEBHOOK_SECRET,
+  recordConversionEvent: async () => {},
+  buildSystemConversionIdentity: () => ({}),
+  asJsonObject: (x) => x,
+});
+Object.assign(db, {
+  neq() {
+    return this;
+  },
+  is() {
+    return this;
+  },
+  single() {
+    return { data: { ...order } };
+  },
+  insert() {
+    return {};
+  },
+  update(values) {
+    Object.assign(order, values);
+    return this;
+  },
+});
+db.storage.from = regular;
+order.order_items.pop();
+Object.assign(order, {
+  refund_total: 0,
+  status: "new",
+  paid_at: null,
+  stripe_payment_intent_id: null,
+});
+messages.length = 0;
+async function notify(
+  amount,
+  payment_status = "paid",
+  store = "szczypta-ciepla",
+) {
+  const payload = JSON.stringify({
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        object: "checkout.session",
+        metadata: { store, order_id: order.id },
+        id: "cs_test",
+        payment_intent: "pi_test",
+        amount_total: amount,
+        currency: "pln",
+        payment_status,
+      },
+    },
+  });
+  const signature = stripe.webhooks.generateTestHeaderString({
+    payload,
+    secret: process.env.STRIPE_WEBHOOK_SECRET,
+  });
+  return mocks.POST(
+    new Request("http://localhost/api/stripe/webhook", {
+      method: "POST",
+      body: payload,
+      headers: { "stripe-signature": signature },
+    }),
+  );
+}
+await notify(200, "unpaid");
+await notify(200, "paid", "demo");
+await assert.rejects(notify(300), /does not match/);
+assert.equal(messages.length, 0);
+await notify(200);
+await notify(200);
+assert.equal(order.status, "paid");
+assert.equal(messages.length, 2);
+assert.equal(
+  messages.filter(
+    (m) => m.to === order.customer_email && m.attachments?.length === 1,
+  ).length,
+  1,
+);
+console.log(
+  "PASS: signed checkout to PDF, unpaid, unrelated store, amount mismatch and replay",
+);

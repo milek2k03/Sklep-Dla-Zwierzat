@@ -25,7 +25,11 @@ export function ProductCard({ book }: { book: Product }) {
       <Cover book={book} />
       <h3>{book.name}</h3>
       <p>{book.features.slice(0, 2).join(" • ")}</p>
+      {book.isBundle && <p>Pakiet • jeden wspólny PDF</p>}
       <strong>
+        {book.compareAtPrice && book.compareAtPrice > book.price ? (
+          <del className="mr-3 text-sm">{formatPrice(book.compareAtPrice)}</del>
+        ) : null}
         {book.price > 0 ? formatPrice(book.price) : "W przygotowaniu"}
       </strong>
       <span className="cta">

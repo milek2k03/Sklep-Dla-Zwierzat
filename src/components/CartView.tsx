@@ -141,7 +141,7 @@ export function CartView({
               </label>
               <label>
                 <input name="marketingConsent" type="checkbox" /> Chcę
-                otrzymywać e-maile o nowościach i promocjach.
+                otrzymywać od Szczypty Ciepła na podany adres e-mail wiadomości o produktach i promocjach. Zgoda jest opcjonalna, można ją wycofać w każdej chwili, pisząc na adres kontaktowy sklepu. Zakup nie wymaga tej zgody.
               </label>
               <p>
                 <Link href="/polityka-prywatnosci">Polityka prywatności</Link>

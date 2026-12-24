@@ -101,7 +101,7 @@ export async function sendMarketingCampaign(now = new Date()) {
     .from("products")
     .select("name, slug, category, price, image_url, image_urls")
     .eq("is_active", true)
-    .like("sku", "SC-%")
+    .like("sku", "SC-%").not("sku","like","SC-TEST-%")
     .gt("price", 0)
     .order("created_at", { ascending: false })
     .limit(3);

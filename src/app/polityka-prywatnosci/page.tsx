@@ -91,7 +91,7 @@ export default async function PrivacyPage() {
       title: "9. Zautomatyzowane decyzje i profilowanie",
       content: [
         "Sklep nie podejmuje wobec klientów decyzji wywołujących skutki prawne w sposób wyłącznie zautomatyzowany.",
-        "Sklep nie prowadzi profilowania marketingowego. System może automatycznie przeliczać koszyk, rabaty, dostępność e-booków oraz status zamówienia.",
+        "System może automatycznie przeliczać koszyk, rabaty, dostępność e-booków oraz status zamówienia.",
         "Własna analityka konwersji służy do zbiorczego sprawdzania, które strony i produkty pomagają w zakupie. Nie jest używana do automatycznego ustalania indywidualnych cen ani warunków sprzedaży.",
       ],
     },
@@ -101,7 +101,7 @@ export default async function PrivacyPage() {
         "Strona może korzystać z technicznych cookies lub podobnych technologii potrzebnych do działania aplikacji, bezpieczeństwa, utrzymania sesji administracyjnej i poprawnego wyświetlania strony.",
         "Koszyk klienta jest zapisywany w localStorage przeglądarki. Dane te są przechowywane lokalnie na urządzeniu użytkownika i mogą zostać usunięte przez wyczyszczenie danych strony w przeglądarce.",
         "Sklep używa własnych identyfikatorów w localStorage i sessionStorage do pomiaru konwersji oraz poprawy działania koszyka i checkoutu.",
-        "Sklep wysyła wiadomości o produktach wyłącznie osobom, które wyraziły osobną zgodę marketingową. Sklep nie korzysta z zewnętrznych pikseli reklamowych opisujących zachowanie klienta w celach reklamowych. Opcjonalne zgody na wiadomości o produktach są zapisywane przy zamówieniach.",
+        "Sklep wysyła wiadomości o produktach wyłącznie osobom, które wyraziły osobną zgodę marketingową. Po wyrażeniu zgody na analitykę sklep mierzy odwiedziny i konwersje. Jeśli w ustawieniach są dostępne Google Analytics lub Meta Pixel, po odpowiedniej zgodzie Google lub Meta mogą otrzymać adres strony, identyfikatory cookies i dane urządzenia do pomiaru ruchu lub reklam. Wybór zapisujemy w localStorage. Zgodę możesz wycofać w ustawieniach cookies w stopce. Zapis do newslettera potwierdzasz przez e-mail.",
       ],
     },
     {
@@ -136,11 +136,7 @@ export default async function PrivacyPage() {
       </p>
 
       <div className="mt-8 rounded-lg border border-[#e9dcc8] bg-[#fffaf2] p-5 text-sm leading-6 text-[#5f5a52]">
-        Sklep prowadzi własną techniczną analitykę konwersji, ale nie prowadzi
-        profilowania marketingowego. Wiadomości o produktach wysyła wyłącznie
-        osobom z aktywną, dobrowolną zgodą. Jeżeli zostaną wdrożone zewnętrzne
-        narzędzia analityczne lub marketingowe, polityka prywatności zostanie
-        zaktualizowana.
+        Zgody na pomiar odwiedzin i wiadomości marketingowe są dobrowolne i niezależne od zakupu.
       </div>
 
       <div className="mt-6 space-y-4">

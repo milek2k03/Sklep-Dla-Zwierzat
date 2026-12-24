@@ -85,15 +85,17 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
 
   background:
     linear-gradient(90deg, #fffaf4 5%, #fffaf4ef 22%, transparent 46%),
-    url(/images/5cef.webp) center/cover;
+    var(--hero-photo) center/cover;
 }
 .hero .wrap {
   position: relative;
   display: flex;
   align-items: center;
-  height: min(55vw, clamp(740px, 37.7vw, 900px));
+  min-height: min(55vw, clamp(740px, 37.7vw, 900px));
 }
 .pitch {
+  width: 40%;
+  overflow-wrap: anywhere;
   position: relative;
   z-index: 1;
 }
@@ -409,14 +411,16 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   .hero {
     background:
       linear-gradient(#fffaf4 0%, #fffaf4f5 34%, transparent 62%),
-      url(/images/5cef.webp) 77% bottom/auto 65% no-repeat;
+      var(--hero-photo) 77% bottom/auto 65% no-repeat;
   }
   .hero .wrap {
+    min-height: 0;
     height: auto;
     display: block;
     padding-top: 30px;
   }
   .pitch {
+    width: 100%;
     text-align: center;
   }
   .pitch:before {
@@ -558,4 +562,75 @@ body:not(:has(.mast)) button.bg-\[\#1f1f1f\] {
 }
 .admin-library input[readonly] {
   opacity: 0.75;
+}
+
+.questions details {
+  border-bottom: 1px solid #d5bdab;
+  padding: 1.2rem 0;
+}
+.questions summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #4b5528;
+}
+.questions p {
+  max-width: 65ch;
+  margin-top: 1rem;
+}
+.wrap.paper {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .questions details,
+    #o-marce article,
+    #kontakt > div,
+    #ebooki .cover {
+      animation: appear linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+    @keyframes appear {
+      from {
+        opacity: 0.55;
+        translate: 0 12px;
+      }
+      to {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+  }
+}
+
+.sc-consent {
+  position: fixed;
+  z-index: 90;
+  bottom: 1rem;
+  left: 1rem;
+  width: min(34rem, 100% - 2rem);
+  background: #fffaf4;
+  border: 1px solid #d5bdab;
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 6px 24px #3212;
+  max-height: 80dvh;
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sc-consent label {
+  display: block;
+  margin: 0.5rem 0;
+}
+.sc-consent button {
+  padding: 0.5rem;
+  border: 1px solid #914229;
+  border-radius: 6px;
+  margin: 0.2rem;
+  cursor: pointer;
+}
+.sc-consent button:hover {
+  background: #914229;
+  color: white;
 }

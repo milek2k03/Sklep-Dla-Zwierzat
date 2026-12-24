@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
   const b = await getPublishedProductBySlug((await params).slug);
-  return { title: b?.name, description: b?.description };
+  return b?{title:b.name,description:b.description,alternates:{canonical:"/produkt/"+b.slug},openGraph:{title:b.name,description:b.description,images:b.imageUrl?[b.imageUrl]:[]}}:{robots:{index:false}};
 }
 export default async function Book({ params }: Props) {
   const { slug } = await params;

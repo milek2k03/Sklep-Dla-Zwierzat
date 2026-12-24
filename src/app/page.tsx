@@ -1,9 +1,21 @@
+import { homeContent, type HomeContent } from "@/lib/home-content";
+import { Newsletter } from "@/components/Newsletter";
 import Link from "next/link";
 import Image from "next/image";
 import { contactAddressEmail } from "@/lib/local-books";
 import { getPublishedProducts } from "@/lib/products";
 import { Hero } from "@/components/Hero";
 import { ProductCard } from "@/components/ProductCard";
+export const metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Szczypta Ciepła • E-booki kulinarne",
+    locale: "pl_PL",
+    type: "website",
+    images: ["/images/52c6.webp"],
+  },
+  twitter: { card: "summary_large_image", images: ["/images/52c6.webp"] },
+};
 export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
@@ -19,7 +31,10 @@ export default async function Home({
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replaceAll("ł", "l");
-  const books = await getPublishedProducts();
+  const [books, content] = await Promise.all([
+    getPublishedProducts(),
+    homeContent(),
+  ]);
   const list = books.filter(
     (b) =>
       (!kategoria || b.category === kategoria) &&
@@ -29,11 +44,11 @@ export default async function Home({
   );
   return (
     <>
-      <Hero books={books.slice(0, 2)} />
+      <Hero content={content} books={books.slice(0, 2)} />
       <section id="ebooki" className="wrap paper">
         {books.length ? (
           <>
-            <h2>Poznaj nasze e-booki</h2>
+            <h2>{content.catalog}</h2>
             <details open={Boolean(q || kategoria)}>
               <summary>Szukaj i filtruj</summary>
               <form action="/#ebooki" method="get" className="filters">
@@ -65,7 +80,8 @@ export default async function Home({
             </div>
             {!list.length && (
               <p>
-                Brak wyników. <Link href="/#ebooki">Pokaż wszystkie e-booki</Link>
+                Brak wyników.{" "}
+                <Link href="/#ebooki">Pokaż wszystkie e-booki</Link>
               </p>
             )}
           </>
@@ -79,29 +95,45 @@ export default async function Home({
           </>
         )}
       </section>
-      <About hasBooks={books.length > 0} />
-      <Contact />
+      <About content={content} hasBooks={books.length > 0} />
+      <section className="wrap paper questions" id="faq">
+        <h2>Najczęstsze pytania</h2>
+        {content.faq.split("\n").map((row, i) => {
+          const [q, a] = row.split("|");
+          return (
+            <details key={i}>
+              <summary>{q.trim()}</summary>
+              <p>{a.trim()}</p>
+            </details>
+          );
+        })}
+      </section>
+      {process.env.MARKETING_ENABLED === "true" &&
+        process.env.MARKETING_UNSUBSCRIBE_SECRET &&
+        process.env.MARKETING_UNSUBSCRIBE_SECRET.length >= 32 &&
+        process.env.RESEND_API_KEY &&
+        process.env.STORE_FROM_EMAIL &&
+        process.env.MARKETING_POSTAL_ADDRESS && <Newsletter />}
+      <Contact content={content} />
     </>
   );
 }
 
-function About({ hasBooks }: { hasBooks: boolean }) {
+function About({
+  hasBooks,
+  content,
+}: {
+  hasBooks: boolean;
+  content: HomeContent;
+}) {
   return (
     <section id="o-marce" className="wrap paper spread">
       <article>
         <h2>O marce</h2>
-        <p className="subtitle">
-          Szczypta Ciepła powstała z myślą o codziennym gotowaniu.
-        </p>
-        <p>
-          Co zabrać jutro do pracy? Jak zaplanować obiady na cały tydzień? Nasze
-          e-booki łączą przepisy na dwie porcje z gotowymi planami na dni
-          robocze.
-        </p>
-        <p>
-          Wybierz plan, otwórz interaktywną listę zakupów i zaznacz to, co masz
-          już w kuchni.
-        </p>
+        <p className="subtitle">{content.lead}</p>
+        {content.story.split("\n").map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
         <a href={hasBooks ? "#ebooki" : "#kontakt"} className="cta">
           {hasBooks ? "Poznaj serię" : "Napisz do nas"}
         </a>
@@ -110,22 +142,20 @@ function About({ hasBooks }: { hasBooks: boolean }) {
         className="cover"
         width={750}
         height={1000}
-        src="/images/52c6.webp"
-        alt="Makaron z bazylią i pomidorami"
+        unoptimized src={content.photo}
+        alt=""
       />
     </section>
   );
 }
 
-async function Contact() {
+async function Contact({ content }: { content: HomeContent }) {
   const email = await contactAddressEmail();
   return (
     <section id="kontakt" className="wrap paper spread">
       <div>
         <h2>Kontakt</h2>
-        <p className="subtitle">
-          Masz pytanie o e-book lub potrzebujesz pomocy z pobraniem?
-        </p>
+        <p className="subtitle">{content.contact}</p>
       </div>
       <div>
         <p>

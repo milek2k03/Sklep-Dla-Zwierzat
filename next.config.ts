@@ -15,11 +15,11 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob: https://*.supabase.co",
+  "img-src 'self' data: blob: https://*.supabase.co https://www.facebook.com https://*.google-analytics.com",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
-  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
-  "connect-src 'self' https://*.supabase.co https://api.stripe.com",
+  `script-src 'self' https://www.googletagmanager.com https://connect.facebook.net 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
+  "connect-src 'self' https://*.supabase.co https://api.stripe.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net",
   "upgrade-insecure-requests",
 ].join("; ");
 

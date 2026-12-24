@@ -71,7 +71,8 @@ export default async function TermsPage() {
     {
       title: "7. Odstąpienie od umowy i zwrot produktów",
       content: [
-        "W sprawie odstąpienia od umowy skontaktuj się ze sklepem przez e-mail lub formularz na stronie Moje e-booki.",
+        `Oświadczenie o odstąpieniu od umowy możesz wysłać na adres ${storeEmail} lub pocztą na adres sprzedawcy. Podaj datę zakupu, tytuł e-booka i dane pozwalające odszukać zamówienie.`,
+        "Przykładowa treść wiadomości „Odstępuję od umowy o dostarczenie e-booka [tytuł], zawartej [data]. Numer zamówienia [numer]. Imię i nazwisko [dane]”.",
       ],
     },
     {

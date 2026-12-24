@@ -630,7 +630,7 @@ function ProductForm({
             defaultChecked={product?.isBundle ?? false}
             className="accent-[#1f1f1f]"
           />
-          To jest zestaw
+          Pakiet e-booków • wgraj wspólny PDF i ustaw cenę pakietu
         </label>
       </div>
 

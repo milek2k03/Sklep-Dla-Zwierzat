@@ -67,6 +67,8 @@ const adminNavItems = [
     icon: BarChart3,
   },
   {
+    href: "/admin/strona", label:"Strona główna", description:"Teksty, zdjęcia i FAQ", icon:BarChart3,
+  },{
     href: "/admin/marketing",
     label: "Zgody e-mail",
     description: "Marketing i wypisania",

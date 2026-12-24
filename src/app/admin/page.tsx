@@ -14,6 +14,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import {ResendBook} from "@/components/admin/ResendBook"
 import { SalesPeriod } from "@/components/admin/SalesPeriod";
 import { AutoFitText } from "@/components/admin/AutoFitText";
 import { AdminOrderStatusSelect } from "@/components/admin/AdminOrderStatusSelect";
@@ -47,7 +48,7 @@ type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
   order_events: Database["public"]["Tables"]["order_events"]["Row"][];
 };
 type ReturnCaseRow = Database["public"]["Tables"]["return_cases"]["Row"];
-type FinancialOrderRow = Pick<
+type FinancialOrderRow = {order_items?:{product_name:string;quantity:number}[]} & Pick<
   Database["public"]["Tables"]["orders"]["Row"],
   | "created_at"
   | "delivery_cost"
@@ -327,6 +328,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                           trackingNumber={order.tracking_number}
                           trackingUrl={order.tracking_url}
                         />
+                        {order.status==="paid" && order.delivery_method==="pdf" && order.stripe_payment_intent_id && !order.refund_total && !order.refunded_at && !order.stripe_refund_id && <ResendBook id={order.id}/>}
                         {order.status === "paid" &&
                         order.payment_method === "stripe" &&
                         order.stripe_payment_intent_id &&
@@ -753,7 +755,7 @@ async function getAdminDashboardData() {
       getAdminProducts(),
       supabase
         .from("orders")
-        .select("id, order_number, delivery_method, customer_email_sent_at, status, created_at, paid_at, subtotal, discount_total, delivery_cost, total, refund_total, refund_delivery_total, stripe_refund_id, refunded_at, updated_at"),
+        .select("id, order_number, delivery_method, customer_email_sent_at, status, created_at, paid_at, subtotal, discount_total, delivery_cost, total, refund_total, refund_delivery_total, stripe_refund_id, refunded_at, updated_at, order_items(product_name,quantity)"),
       supabase
         .from("return_cases")
         .select("order_id, approved_refund_amount, approved_delivery_refund_amount, created_at, updated_at, refunded_at"),
@@ -783,10 +785,11 @@ function getFinancialDashboardSummary(orders: FinancialOrderRow[], returns: Dash
   for (const record of returns) {
     refunds.set(record.orderId, (refunds.get(record.orderId) ?? 0) + record.amount);
   }
-  const daily: Record<string, { cents: number; count: number }> = {};
+  const daily: Record<string, { cents: number; count: number; titles: Record<string,number> }> = {};
   for (const order of paid) {
     const day = getWarsawDateKey(new Date(order.paid_at ?? order.created_at));
-    const bucket = daily[day] ??= { cents: 0, count: 0 };
+    const bucket = daily[day] ??= { cents: 0, count: 0, titles:{} };
+    for(const item of order.order_items??[]){const key=":"+item.product_name;bucket.titles[key]=(bucket.titles[key]??0)+item.quantity}
     const refunded = Math.max(Number(order.refund_total ?? 0), refunds.get(order.id) ?? 0);
     bucket.cents += Math.round(Math.max(0, Number(order.total) - refunded) * 100);
     bucket.count++;

@@ -1,4 +1,5 @@
 "use client";
+import { Consent } from "./Consent";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 export function Footer() {
@@ -22,6 +23,9 @@ export function Footer() {
         )}
         <Link href="/regulamin">Regulamin</Link>
         <Link href="/polityka-prywatnosci">Prywatność</Link>
+      </div>
+      <div className="wrap text-sm">
+        <Consent />
       </div>
     </footer>
   );

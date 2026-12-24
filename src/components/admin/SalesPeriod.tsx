@@ -63,19 +63,25 @@ export function SalesPeriod({
   today,
   children,
 }: {
-  daily: Record<string, { cents: number; count: number }>;
+  daily: Record<
+    string,
+    { cents: number; count: number; titles: Record<string, number> }
+  >;
   today: string;
   children: ReactNode;
 }) {
   const [period, setPeriod] = useState<Period>("Ogółem");
   const [offset, setOffset] = useState(0);
   const { from, to, label } = interval(today, period, offset);
+  const titles = new Map<string, number>();
   let cents = 0,
     count = 0;
   for (const [key, value] of Object.entries(daily)) {
     if (key >= from && key <= to) {
       cents += value.cents;
       count += value.count;
+      for (const [name, n] of Object.entries(value.titles))
+        titles.set(name, (titles.get(name) ?? 0) + n);
     }
   }
   const arrow =
@@ -151,6 +157,21 @@ export function SalesPeriod({
         </section>
         {children}
       </div>
+      {titles.size > 0 && (
+        <details className="rounded-lg border border-white/15 p-4">
+          <summary className="cursor-pointer">
+            Liczba egzemplarzy w opłaconych zamówieniach przed zwrotami
+          </summary>
+          {[...titles]
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, n]) => (
+              <p className="mt-2 flex justify-between gap-4" key={name}>
+                <span>{name.slice(1)}</span>
+                <strong>{n}</strong>
+              </p>
+            ))}
+        </details>
+      )}
     </>
   );
 }

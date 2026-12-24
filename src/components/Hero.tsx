@@ -2,35 +2,38 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Product } from "@/types/product";
 import { Cover } from "./ProductCard";
-export function Hero({ books }: { books: Product[] }) {
+import type { HomeContent } from "@/lib/home-content";
+export function Hero({
+  books,
+  content,
+}: {
+  books: Product[];
+  content: HomeContent;
+}) {
   return (
-    <section className="hero">
+    <section
+      className="hero"
+      style={
+        {
+          "--hero-photo": "url(" + JSON.stringify(content.background) + ")",
+        } as React.CSSProperties
+      }
+    >
       <div className="wrap">
         <div className="pitch">
-          <h1>
-            Pyszne <br />
-            gotowanie,
-            <br />
-            dzień po dniu.
+          <h1 style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+            {content.headline}
           </h1>
           {books.length ? (
             <>
-              <p>
-                Praktyczne e-booki kulinarne
-                <br />
-                na każdą okazję.
-              </p>
+              <p>{content.intro}</p>
               <a className="cta" href="#ebooki">
                 Zobacz e-booki
               </a>
             </>
           ) : (
             <>
-              <p>
-                Pracujemy nad pierwszymi
-                <br />
-                e-bookami kulinarnymi.
-              </p>
+              <p>{content.soon}</p>
               <a className="cta" href="#o-marce">
                 Poznaj nas
               </a>
@@ -39,11 +42,11 @@ export function Hero({ books }: { books: Product[] }) {
         </div>
         <div className="tablets">
           {!books.length &&
-            ["52c6", "2bd3"].map((id) => (
-              <div className="food-print" key={id}>
+            [content.photo, content.banner].map((id, i) => (
+              <div className="food-print" key={i}>
                 <Image
                   className="cover"
-                  src={"/images/" + id + ".webp"}
+                  src={id}
                   alt=""
                   unoptimized
                   width={720}
