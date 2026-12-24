@@ -8,12 +8,24 @@ import { ProductViewTracker } from "@/components/ProductViewTracker";
 import { Cover, ProductCard } from "@/components/ProductCard";
 import { Buy } from "@/components/Buy";
 import { formatPrice } from "@/lib/format";
-import Image from "next/image";
+import { Preview } from "@/components/Preview";
+import { Reviews } from "@/components/Reviews";
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
   const b = await getPublishedProductBySlug((await params).slug);
-  return b?{title:b.name,description:b.description,alternates:{canonical:"/produkt/"+b.slug},openGraph:{title:b.name,description:b.description,images:b.imageUrl?[b.imageUrl]:[]}}:{robots:{index:false}};
+  return b
+    ? {
+        title: b.name,
+        description: b.description,
+        alternates: { canonical: "/produkt/" + b.slug },
+        openGraph: {
+          title: b.name,
+          description: b.description,
+          images: b.imageUrl ? [b.imageUrl] : [],
+        },
+      }
+    : { robots: { index: false } };
 }
 export default async function Book({ params }: Props) {
   const { slug } = await params;
@@ -43,29 +55,13 @@ export default async function Book({ params }: Props) {
             ))}
           </ul>
           <p>
-            Po opłaceniu zamówienia otrzymasz PDF w załączniku e-mail.
-            Przy większych plikach wyślemy bezpieczny link do pobrania.
+            Po opłaceniu zamówienia otrzymasz PDF w załączniku e-mail. Przy
+            większych plikach wyślemy bezpieczny link do pobrania.
           </p>
         </article>
       </div>
-      {(book.imageUrls?.length || 0) > 1 && (
-        <details className="box">
-          <summary>Zajrzyj do środka</summary>
-          <div className="shelf">
-            {book.imageUrls?.slice(1).map((src, i) => (
-              <a key={src} href={src} target="_blank" rel="noopener noreferrer">
-                <Image
-                  unoptimized
-                  width={800}
-                  height={1100}
-                  src={src}
-                  alt={"Strona próbna " + (i + 1)}
-                />
-              </a>
-            ))}
-          </div>
-        </details>
-      )}
+      <Preview pages={book.imageUrls?.slice(1) ?? []} />
+      <Reviews slug={book.slug} />
       {all.length > 1 && (
         <>
           <h3>Pozostałe wydania</h3>

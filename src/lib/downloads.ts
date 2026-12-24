@@ -131,7 +131,7 @@ export async function purchase(token: string) {
   if (!item || !/^[a-z0-9-]+$/.test(item.product_slug)) return null;
   return {
     email: order.customer_email,
-    slug: item.product_slug,
+    itemId:item.id,slug: item.product_slug,
     name: item.product_name,
     owner: sign("owner", order.customer_email),
   };

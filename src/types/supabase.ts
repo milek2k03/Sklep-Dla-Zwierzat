@@ -9,6 +9,12 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      book_reviews: {
+        Row: {item_id:string;stars:number;body:string;state:string;created_at:string}
+        Insert:{item_id:string;stars:number;body:string}
+        Update:{state:string}
+        Relationships:[{foreignKeyName:"book_reviews_item_id_fkey"; columns:["item_id"];isOneToOne:true;referencedRelation:"order_items";referencedColumns:["id"]}]
+      }
       admin_profiles: {
         Row: {
           user_id: string;
@@ -757,7 +763,7 @@ export type Database = {
         ];
       };
     };
-    Views: Record<string, never>;
+    Views: {visible_reviews:{Row:{product_slug:string;product_name:string;stars:number;body:string;created_at:string};Relationships:[]}};
     Functions: {
       claim_marketing_mailing: {
         Args: { p_campaign_key: string; p_email: string };

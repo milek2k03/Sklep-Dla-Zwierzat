@@ -23,6 +23,7 @@ export function ProductCard({ book }: { book: Product }) {
   return (
     <Link className="volume" href={"/produkt/" + book.slug}>
       <Cover book={book} />
+      {book.tag && <span className="book-tag">{book.tag}</span>}
       <h3>{book.name}</h3>
       <p>{book.features.slice(0, 2).join(" • ")}</p>
       {book.isBundle && <p>Pakiet • jeden wspólny PDF</p>}

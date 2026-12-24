@@ -20,22 +20,26 @@ export async function notifyAdminError({
     return false;
   }
 
-  const { orderNotificationEmail, storeFromEmail } = getEmailEnv();
+  const { salesNotificationEmail, storeFromEmail } = getEmailEnv();
 
-  if (!orderNotificationEmail || !storeFromEmail) {
+  if (!salesNotificationEmail || !storeFromEmail) {
     return false;
   }
 
   try {
     const resend = getResendClient();
-    await resend.emails.send({
+    const result = await resend.emails.send({
       from: storeFromEmail,
-      to: orderNotificationEmail,
+      to: salesNotificationEmail,
       subject: `[Szczypta Ciepła • Alert] ${title}`,
       html: renderAdminErrorEmail({ context, error, source, title }),
       text: renderAdminErrorText({ context, error, source, title }),
     });
 
+    if (result.error || !result.data?.id) {
+      console.error("Admin alert not accepted", source);
+      return false;
+    }
     return true;
   } catch (alertError) {
     console.error("Failed to send admin error alert", alertError);

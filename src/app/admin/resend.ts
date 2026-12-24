@@ -42,7 +42,17 @@ export async function resendBook(id: string) {
     .from("orders")
     .update({ customer_email_sent_at: now })
     .eq("id", id);
+  const logged = await db
+    .from("order_events")
+    .insert({
+      order_id: id,
+      event_type: "email_sent",
+      actor_type: "admin",
+      message: "Ponowna wysyłka e-booka.",
+      metadata: { customer_email_sent_at: now },
+    });
   revalidatePath("/admin");
+  if (logged.error) return "Wysłano, zapis historii nie powiódł się";
   return saved.error
     ? "Wysłano, zapis daty nie powiódł się"
     : "Przekazano wiadomość do wysyłki";

@@ -1,6 +1,7 @@
 import { purchase, verified } from "@/lib/downloads";
 import { cookies } from "next/headers";
 import { confirmCode, forget, requestCode } from "./actions";
+import { review } from "@/app/reviews";
 import Link from "next/link";
 export const metadata = {
   title: "Pobierz e-book",
@@ -8,6 +9,10 @@ export const metadata = {
   referrer: "same-origin" as const,
 };
 const messages: Record<string, string> = {
+  opinia: "Dziękujemy! Opinia czeka na sprawdzenie.",
+  istnieje: "Opinia do tej pozycji została już przesłana.",
+  problem: "Nie udało się zapisać opinii. Spróbuj później.",
+  tresc: "Wpisz od 5 do 800 znaków bez adresów i linków.",
   kod: "Kod wysłany. Sprawdź również folder Spam i zakładkę Powiadomienia.",
   zly: "Nieprawidłowy kod. Wpisz ponownie sześć cyfr z ostatniej wiadomości.",
   wygasl: "Kod wygasł lub został już użyty. Poproś o nowy.",
@@ -56,6 +61,47 @@ export default async function Page({
             <a className="cta" href={"/pobierz/" + token + "/plik"} download>
               Pobierz PDF
             </a>
+            <details
+              className="w-full text-left"
+              open={["opinia", "istnieje", "problem", "tresc"].includes(stan)}
+            >
+              <summary className="cursor-pointer">Oceń e-book</summary>
+              {["opinia", "istnieje", "problem", "tresc"].includes(stan) && (
+                <p role="status">{messages[stan]}</p>
+              )}
+              {!["opinia", "istnieje"].includes(stan) && (
+                <form action={review.bind(null, token)} className="grid gap-3">
+                  <label>
+                    Ocena
+                    <select name="stars" required defaultValue="">
+                      <option value="" disabled>
+                        Wybierz ocenę
+                      </option>
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option value={n} key={n}>
+                          {n}/5
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Twoja opinia
+                    <textarea
+                      name="body"
+                      minLength={5}
+                      maxLength={800}
+                      required
+                      placeholder="Pomiń dane osobowe i linki."
+                    />
+                  </label>
+                  <label>
+                    <input name="publish" type="checkbox" required /> Zgadzam
+                    się na publikację oceny i treści bez mojego nazwiska.
+                  </label>
+                  <button className="cta">Prześlij opinię</button>
+                </form>
+              )}
+            </details>
             <form action={forget.bind(null, token)}>
               <button type="submit" style={{ textDecoration: "underline" }}>
                 Zapomnij tę przeglądarkę

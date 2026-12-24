@@ -82,13 +82,14 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     formatPrice(Number(order.total)) +
     " · " +
     order.order_items.map((i) => i.product_name).join(", ");
-  const message = attachments.length
+  const instructions = attachments.length
     ? "Dziękujemy za zakup! " +
       (attachments.length === 1
         ? "Twój e-book znajdziesz w załączniku PDF."
         : "Twoje e-booki znajdziesz w załącznikach PDF.") +
       " Każda strona zawiera Twój adres e-mail. Zachowaj pliki do własnego użytku. Smacznego!"
     : "Dziękujemy za zakup! Aby pobrać PDF, otwórz link i poproś o kod na adres e-mail użyty przy zakupie. Kod jest ważny 10 minut. Każda strona zawiera Twój adres e-mail.";
+  const message=instructions+" Po lekturze możesz ocenić e-book w sekcji Moje e-booki. Wybierz tytuł, potwierdź dostęp i kliknij „Oceń e-book”."
   const [customer, admin] = await Promise.allSettled([
     order.customer_email_sent_at
       ? Promise.resolve(false)

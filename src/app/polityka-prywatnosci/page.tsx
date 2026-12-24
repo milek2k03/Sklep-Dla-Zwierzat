@@ -42,6 +42,7 @@ export default async function PrivacyPage() {
         "Wypełnianie obowiązków prawnych, w tym obowiązków konsumenckich, podatkowych, księgowych i archiwizacyjnych: art. 6 ust. 1 lit. c RODO.",
         "Kontakt z klientem, dochodzenie lub obrona roszczeń, zapobieganie nadużyciom, prowadzenie historii zdarzeń zamówienia oraz zapewnienie bezpieczeństwa sklepu: art. 6 ust. 1 lit. f RODO, czyli prawnie uzasadniony interes administratora.",
         "Pomiar skuteczności sklepu i poprawa ścieżki zakupowej na podstawie własnych zdarzeń konwersji: art. 6 ust. 1 lit. f RODO, czyli prawnie uzasadniony interes administratora.",
+        "Opinię możesz przesłać po weryfikacji zakupu. Łączymy ją z pozycją zamówienia, aby potwierdzić zakup. Po Twojej zgodzie i moderacji publikujemy ocenę i tekst bez danych zamawiającego. Aby wycofać zgodę, napisz na adres kontaktowy sklepu. Nie wpisuj danych osobowych w treści opinii.",
         "Przy składaniu zamówienia można opcjonalnie wyrazić osobną zgodę na e-maile Szczypta Ciepła o produktach i promocjach. Podstawą przetwarzania adresu e-mail w tym celu jest art. 6 ust. 1 lit. a RODO, a kontakt marketingowy wymaga uprzedniej zgody zgodnie z art. 398 Prawa komunikacji elektronicznej. Zgoda nie jest warunkiem zakupu.",
       ],
     },
@@ -136,7 +137,8 @@ export default async function PrivacyPage() {
       </p>
 
       <div className="mt-8 rounded-lg border border-[#e9dcc8] bg-[#fffaf2] p-5 text-sm leading-6 text-[#5f5a52]">
-        Zgody na pomiar odwiedzin i wiadomości marketingowe są dobrowolne i niezależne od zakupu.
+        Zgody na pomiar odwiedzin i wiadomości marketingowe są dobrowolne i
+        niezależne od zakupu.
       </div>
 
       <div className="mt-6 space-y-4">

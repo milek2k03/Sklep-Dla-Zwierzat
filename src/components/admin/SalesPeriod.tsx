@@ -84,6 +84,31 @@ export function SalesPeriod({
         titles.set(name, (titles.get(name) ?? 0) + n);
     }
   }
+  const previous = interval(today, period, offset - 1);
+  const sum = (a: string, b: string) =>
+    Object.entries(daily).reduce(
+      (s, [date, row]) => (date >= a && date <= b ? s + row.cents : s),
+      0,
+    );
+  const prior = sum(previous.from, previous.to);
+  const delta = cents - prior;
+  const first = from || Object.keys(daily).sort()[0] || today;
+  const monthly = period === "Rok" || period === "Ogółem";
+  const points = new Map<string, number>();
+  const date = new Date(first + "T00:00:00Z");
+  if (monthly) date.setUTCDate(1);
+  while (date.toISOString().slice(0, 10) <= to) {
+    const key = date.toISOString().slice(0, monthly ? 7 : 10);
+    points.set(key, 0);
+    if (monthly) date.setUTCMonth(date.getUTCMonth() + 1);
+    else date.setUTCDate(date.getUTCDate() + 1);
+  }
+  for (const [date, value] of Object.entries(daily)) {
+    if (date < first || date > to) continue;
+    const key = date.slice(0, monthly ? 7 : 10);
+    points.set(key, (points.get(key) ?? 0) + value.cents);
+  }
+  const max = Math.max(1, ...points.values());
   const arrow =
     "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/15 hover:bg-white/10 disabled:opacity-30";
   return (
@@ -157,16 +182,65 @@ export function SalesPeriod({
         </section>
         {children}
       </div>
+      {(period !== "Ogółem" || count > 0) && (
+        <section className="min-w-0 rounded-lg border border-white/15 bg-[#181d25] p-5">
+          <h2>Sprzedaż po zwrotach</h2>
+          {period !== "Ogółem" && (
+            <p className="my-3 text-sm text-slate-300">
+              Poprzedni okres ({previous.label}) · {formatPrice(prior / 100)}{" "}
+              <strong
+                className={delta < 0 ? "text-orange-300" : "text-emerald-300"}
+              >
+                {delta > 0 ? "+" : ""}
+                {formatPrice(delta / 100)}{" "}
+                {prior > 0
+                  ? "(" + Math.round((delta / prior) * 100) + "%)"
+                  : ""}
+              </strong>
+              {offset === 0 && period !== "Dzień"
+                ? " · Bieżący okres jeszcze trwa"
+                : ""}
+            </p>
+          )}
+          {count > 0 ? (
+            <div
+              className="flex items-end gap-3 overflow-x-auto py-3"
+              tabIndex={0}
+              aria-label="Wartości sprzedaży"
+            >
+              {Array.from(points, ([key, n]) => (
+                <div
+                  key={key}
+                  className="min-w-20 flex-1 text-center text-xs tabular-nums"
+                >
+                  <span>{formatPrice(n / 100)}</span>
+                  <div className="my-2 flex h-24 items-end justify-center">
+                    <div
+                      className="w-full max-w-16 rounded-t bg-emerald-400"
+                      style={{ height: (n / max) * 100 + "%", minHeight: 1 }}
+                    />
+                  </div>
+                  {key.split("-").reverse().join(".")}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>Brak opłaconych zamówień w tym okresie.</p>
+          )}
+        </section>
+      )}
       {titles.size > 0 && (
         <details className="rounded-lg border border-white/15 p-4">
           <summary className="cursor-pointer">
-            Liczba egzemplarzy w opłaconych zamówieniach przed zwrotami
+            Ranking e-booków · liczba egzemplarzy przed zwrotami
           </summary>
           {[...titles]
             .sort((a, b) => b[1] - a[1])
-            .map(([name, n]) => (
+            .map(([name, n], rank) => (
               <p className="mt-2 flex justify-between gap-4" key={name}>
-                <span>{name.slice(1)}</span>
+                <span>
+                  {rank + 1}. {name.slice(1)}
+                </span>
                 <strong>{n}</strong>
               </p>
             ))}

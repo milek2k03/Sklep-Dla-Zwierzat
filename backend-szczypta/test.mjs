@@ -96,6 +96,33 @@ try {
     );
     await buy("SC-A");
     await buy("SC-B");
+    await db.exec(
+      "insert into public.book_reviews(item_id,stars,body) select id,5,'Recenzja' from public.order_items limit 1",
+    );
+    const visible = async () =>
+      (await rows("select * from public.visible_reviews")).length;
+    assert.equal(await visible(), 0);
+    await db.exec("update public.book_reviews set state='published'");
+    assert.equal(await visible(), 0);
+    await db.exec(
+      "reset role;update public.orders set paid_at=now(),status='paid',stripe_payment_intent_id='pi_'||id;set role service_role",
+    );
+    assert.equal(await visible(), 1);
+    await db.exec(
+      "reset role;update public.orders set refunded_at=now();set role service_role",
+    );
+    assert.equal(await visible(), 0);
+    await db.exec("reset role;set role anon");
+    await assert.rejects(
+      rows("select * from public.book_reviews"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      rows("select * from public.visible_reviews"),
+      /permission denied/,
+    );
+    console.log("PASS: verified reviews, moderation, refund and access");
+
     await db.exec("reset role;set role anon");
     assert.equal((await rows("select name from public.products")).length, 1);
     await assert.rejects(

@@ -153,25 +153,59 @@ export async function POST(
   }
 
   try {
-    const refund = await stripe.refunds.create(
-      {
-        payment_intent: currentOrder.stripe_payment_intent_id,
-        amount: toStripeAmount(totalRefundAmount),
-        reason: "requested_by_customer",
-        metadata: {
-          order_id: currentOrder.id,
-          order_number: currentOrder.order_number,
-          admin_user_id: adminSession.userId ?? "",
-          refund_amount: totalRefundAmount.toFixed(2),
-          refund_products_total: productRefundAmount.toFixed(2),
-          refund_delivery_total: deliveryRefundAmount.toFixed(2),
-        },
-      },
-      {
-        idempotencyKey: `order-refund-${currentOrder.id}`,
-      },
+    const prior = await stripe.refunds.list({
+      payment_intent: currentOrder.stripe_payment_intent_id,
+      limit: 100,
+    });
+    const existing = prior.data.find(
+      (r) =>
+        r.metadata?.order_id === currentOrder.id &&
+        r.amount === toStripeAmount(totalRefundAmount) &&
+        r.currency === "pln",
     );
+    if (!existing && (prior.data.length || prior.has_more))
+      return NextResponse.json(
+        {
+          error: "REFUND_REVIEW",
+          message:
+            "Dla tej płatności istnieje już inny zwrot. Sprawdź go w Stripe.",
+        },
+        { status: 409 },
+      );
+    const refund =
+      existing ??
+      (await stripe.refunds.create(
+        {
+          payment_intent: currentOrder.stripe_payment_intent_id,
+          amount: toStripeAmount(totalRefundAmount),
+          reason: "requested_by_customer",
+          metadata: {
+            order_id: currentOrder.id,
+            order_number: currentOrder.order_number,
+            admin_user_id: adminSession.userId ?? "",
+            refund_amount: totalRefundAmount.toFixed(2),
+            refund_products_total: productRefundAmount.toFixed(2),
+            refund_delivery_total: deliveryRefundAmount.toFixed(2),
+          },
+        },
+        {
+          idempotencyKey: `order-refund-${currentOrder.id}`,
+        },
+      ));
 
+    if (refund.status !== "succeeded") {
+      const pending = refund.status === "pending";
+      return NextResponse.json(
+        {
+          error: "REFUND_UNCONFIRMED",
+          pending,
+          message: pending
+            ? "Stripe przetwarza zwrot. Wróć później i użyj tego samego przycisku, aby sprawdzić wynik."
+            : "Zwrot wymaga sprawdzenia w Stripe. Zamówienie pozostaje aktywne.",
+        },
+        { status: 409 },
+      );
+    }
     refundId = refund.id;
   } catch (error) {
     console.error("Failed to create Stripe refund", error);

@@ -1,5 +1,6 @@
 import { homeContent, type HomeContent } from "@/lib/home-content";
 import { Newsletter } from "@/components/Newsletter";
+import { Reviews } from "@/components/Reviews";
 import Link from "next/link";
 import Image from "next/image";
 import { contactAddressEmail } from "@/lib/local-books";
@@ -95,6 +96,7 @@ export default async function Home({
           </>
         )}
       </section>
+      <Reviews />
       <About content={content} hasBooks={books.length > 0} />
       <section className="wrap paper questions" id="faq">
         <h2>Najczęstsze pytania</h2>
@@ -108,12 +110,12 @@ export default async function Home({
           );
         })}
       </section>
-      {process.env.MARKETING_ENABLED === "true" &&
+      {(process.env.NEWSLETTER_ENABLED === "true" ||
+        process.env.MARKETING_ENABLED === "true") &&
         process.env.MARKETING_UNSUBSCRIBE_SECRET &&
         process.env.MARKETING_UNSUBSCRIBE_SECRET.length >= 32 &&
         process.env.RESEND_API_KEY &&
-        process.env.STORE_FROM_EMAIL &&
-        process.env.MARKETING_POSTAL_ADDRESS && <Newsletter />}
+        process.env.STORE_FROM_EMAIL && <Newsletter />}
       <Contact content={content} />
     </>
   );
@@ -142,7 +144,8 @@ function About({
         className="cover"
         width={750}
         height={1000}
-        unoptimized src={content.photo}
+        unoptimized
+        src={content.photo}
         alt=""
       />
     </section>

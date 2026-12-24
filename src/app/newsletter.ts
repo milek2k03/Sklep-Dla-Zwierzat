@@ -19,7 +19,8 @@ export async function subscribe(
   const secret = process.env.MARKETING_UNSUBSCRIBE_SECRET,
     from = process.env.STORE_FROM_EMAIL;
   if (
-    process.env.MARKETING_ENABLED !== "true" ||
+    (process.env.MARKETING_ENABLED !== "true" &&
+      process.env.NEWSLETTER_ENABLED !== "true") ||
     !secret ||
     secret.length < 32 ||
     !from ||
@@ -92,15 +93,13 @@ export async function subscribe(
     if (readError || (data && Date.parse(data.updated_at) > Number(time)))
       return empty;
     const now = new Date().toISOString();
-    const { error } = await db
-      .from("marketing_preferences")
-      .upsert({
-        email,
-        is_active: true,
-        last_consented_at: now,
-        updated_at: now,
-        revoked_at: null,
-      });
+    const { error } = await db.from("marketing_preferences").upsert({
+      email,
+      is_active: true,
+      last_consented_at: now,
+      updated_at: now,
+      revoked_at: null,
+    });
     if (error) return empty;
     return {
       ...empty,

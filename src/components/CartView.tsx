@@ -67,7 +67,7 @@ export function CartView({
     }
   }
   return (
-    <section className="wrap paper narrow">
+    <section className="wrap paper narrow basket">
       <h1>{checkout ? "Zamówienie" : "Twój koszyk"}</h1>
       {!ready ? (
         <p>Wczytywanie…</p>
@@ -82,7 +82,7 @@ export function CartView({
         <>
           <div className="box">
             {selected.map((b) => (
-              <div key={b.slug} className="row">
+              <div key={b.slug} className="row basket-item">
                 <Cover book={b} />
                 <Link href={"/produkt/" + b.slug}>{b.name} · PDF</Link>
                 <strong>{formatPrice(b.price)}</strong>
@@ -107,7 +107,7 @@ export function CartView({
           {selected.some((b) => !canBuyBook(b)) ? (
             <p>Usuń niedostępne pozycje, aby kontynuować.</p>
           ) : checkout ? (
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="checkout-fields">
               <label>
                 Imię i nazwisko
                 <input
@@ -128,20 +128,29 @@ export function CartView({
               </label>
               <label>
                 Kod rabatowy (opcjonalnie)
-                <input name="discountCode" maxLength={40} />
+                <input
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  name="discountCode"
+                  maxLength={40}
+                />
               </label>
-                <p>
-                  Na każdej stronie PDF umieścimy adres e-mail podany przy zakupie.
-                  Kod dostępu jest potrzebny tylko do pobierania przez stronę.
-                </p>
-                <label>
+              <p>
+                Na każdej stronie PDF umieścimy adres e-mail podany przy
+                zakupie. Kod dostępu jest potrzebny tylko do pobierania przez
+                stronę.
+              </p>
+              <label>
                 <input name="termsAccepted" type="checkbox" required />{" "}
                 Akceptuję <Link href="/regulamin">regulamin</Link> i proszę o
                 dostęp do PDF po opłaceniu zamówienia.
               </label>
               <label>
                 <input name="marketingConsent" type="checkbox" /> Chcę
-                otrzymywać od Szczypty Ciepła na podany adres e-mail wiadomości o produktach i promocjach. Zgoda jest opcjonalna, można ją wycofać w każdej chwili, pisząc na adres kontaktowy sklepu. Zakup nie wymaga tej zgody.
+                otrzymywać od Szczypty Ciepła na podany adres e-mail wiadomości
+                o produktach i promocjach. Zgoda jest opcjonalna, można ją
+                wycofać w każdej chwili, pisząc na adres kontaktowy sklepu.
+                Zakup nie wymaga tej zgody.
               </label>
               <p>
                 <Link href="/polityka-prywatnosci">Polityka prywatności</Link>

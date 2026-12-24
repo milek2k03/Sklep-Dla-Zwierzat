@@ -309,3 +309,94 @@ assert.equal(
 console.log(
   "PASS: signed checkout to PDF, unpaid, unrelated store, amount mismatch and replay",
 );
+
+load("src/app/api/admin/orders/[id]/refund/route.ts");
+let calls = 0,
+  cancels = 0;
+const prior = [];
+const refund = {
+  id: "re_test",
+  status: "pending",
+  amount: 200,
+  currency: "pln",
+  metadata: { order_id: order.id },
+};
+Object.assign(order, {
+  subtotal: 2,
+  discount_total: 0,
+  delivery_cost: 0,
+  payment_method: "stripe",
+});
+Object.assign(mocks, {
+  getAdminSession: async () => ({ status: "admin", userId: randomUUID() }),
+  rejectCrossOriginRequest: () => null,
+  rejectLargeRequest: () => null,
+  createSupabaseServerClient: async () => db,
+  getStripeClient: () => ({
+    refunds: {
+      list: async () => ({ data: prior }),
+      create: async () => {
+        calls++;
+        prior.push(refund);
+        return refund;
+      },
+    },
+  }),
+  sendRefundedOrderEmail: async () => false,
+  notifyAdminError: async () => {},
+});
+db.rpc = () => ({
+  single: () => {
+    cancels++;
+    return {};
+  },
+});
+const checkRefund = () =>
+  mocks.POST(new Request("http://localhost", { method: "POST", body: "{}" }), {
+    params: Promise.resolve({ id: order.id }),
+  });
+assert.equal((await checkRefund()).status, 409);
+assert.equal((await checkRefund()).status, 409);
+assert.equal(cancels, 0);
+assert.equal(calls, 1);
+refund.status = "succeeded";
+assert.equal((await checkRefund()).status, 200);
+assert.equal(calls, 1);
+assert.equal(cancels, 1);
+console.log(
+  "PASS: pending refund, retry without double charge and reconciliation",
+);
+
+load("src/app/newsletter.ts");
+process.env.NEWSLETTER_ENABLED = "true";
+process.env.MARKETING_UNSUBSCRIBE_SECRET = randomUUID();
+process.env.RESEND_API_KEY = "test";
+process.env.STORE_FROM_EMAIL = "shop@example.invalid";
+let signup = null;
+const used = new Set();
+Object.assign(mocks, {
+  z: require("zod").z,
+  headers: async () => new Headers(),
+  checkRateLimit: async (key, options) => {
+    const allowed = options.limit !== 1 || !used.has(key);
+    if (options.limit === 1) used.add(key);
+    return { allowed };
+  },
+});
+db.maybeSingle = () => ({ data: null });
+db.upsert = (value) => {
+  signup = value;
+  return {};
+};
+const form = new FormData();
+form.set("email", "reader@example.org");
+form.set("accept", "on");
+const waiting = await mocks.subscribe({}, form);
+assert.ok(waiting.ticket);
+assert.equal(signup, null);
+form.set("code", messages.at(-1).text.match(/\d{6}/)[0]);
+assert.ok((await mocks.subscribe(waiting, form)).done);
+assert.equal(signup.email, "reader@example.org");
+assert.equal(signup.is_active, true);
+assert.equal((await mocks.subscribe(waiting, form)).done, false);
+console.log("PASS: newsletter requires email confirmation, replay rejected");

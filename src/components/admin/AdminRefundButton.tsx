@@ -44,8 +44,13 @@ export function AdminRefundButton({
       });
       const result = (await response.json().catch(() => null)) as {
         message?: string;
+        pending?: boolean;
       } | null;
 
+      if (result?.pending) {
+        toast.info(result.message);
+        return;
+      }
       if (!response.ok) {
         toast.error("Nie udało się wykonać zwrotu", {
           description: result?.message ?? "Sprawdź Stripe i spróbuj ponownie.",
@@ -77,7 +82,7 @@ export function AdminRefundButton({
       disabled={isRefunding || isPending}
     >
       <RotateCcw className="h-4 w-4" aria-hidden="true" />
-      {isRefunding || isPending ? "Zwracanie..." : "Anuluj i zwróć płatność"}
+      {isRefunding || isPending ? "Zwracanie..." : "Zleć lub sprawdź zwrot"}
     </button>
   );
 }

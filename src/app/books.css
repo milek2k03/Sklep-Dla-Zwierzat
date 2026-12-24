@@ -634,3 +634,114 @@ body:not(:has(.mast)) button.bg-\[\#1f1f1f\] {
   background: #914229;
   color: white;
 }
+
+.volume {
+  position: relative;
+  min-width: 0;
+}
+.volume .cover {
+  box-shadow: 0 12px 24px #532c171a;
+  transition: transform 0.25s;
+}
+.book-tag {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  background: var(--olive);
+  color: white;
+  border-radius: 20px;
+  font-size: 0.95rem;
+  padding: 0.4rem 1rem;
+  max-width: 85%;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .volume:hover .cover {
+    transform: translateY(-4px);
+  }
+}
+.reader {
+  margin: auto;
+  padding: 0.6rem;
+  border: none;
+  border-radius: 14px;
+  background: #fffaf4;
+  color: inherit;
+  width: min(760px, 96vw);
+  max-height: 96dvh;
+}
+.reader::backdrop {
+  background: #21120cbd;
+}
+.reader img {
+  height: calc(94dvh - 116px);
+  object-fit: contain;
+  width: 100%;
+}
+.reader > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reader > div:first-child {
+  justify-content: end;
+}
+.reader button,
+.basket-item button {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.reader button {
+  background: var(--rust);
+  color: white;
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+}
+.reader button:disabled {
+  opacity: 0.35;
+}
+.basket .box {
+  align-items: stretch;
+}
+.basket .basket-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto 44px;
+  text-align: left;
+  align-items: center;
+}
+.basket-item button {
+  display: grid;
+  place-items: center;
+}
+.basket .checkout-fields {
+  display: grid;
+  gap: 1rem;
+}
+.checkout-fields label {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .basket .basket-item {
+    grid-template-columns: 50px minmax(0, 1fr) 44px;
+    gap: 0.3rem 0.6rem;
+  }
+  .basket-item .cover {
+    grid-row: 1/3;
+    width: 50px;
+  }
+  .basket-item button {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .basket-item strong {
+    grid-column: 2;
+  }
+  .basket .cta {
+    width: 100%;
+    padding-inline: 0.6rem;
+  }
+  .basket input {
+    font-size: 16px;
+    min-width: 0;
+  }
+}
