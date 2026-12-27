@@ -1,5 +1,5 @@
 "use client";
-import { useCartStore } from "@/lib/cart-store";
+import { requestBundlePrompt, useCartStore } from "@/lib/cart-store";
 import { trackConversionEvent } from "@/lib/conversion-client";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/types/product";
@@ -21,6 +21,7 @@ export function Buy({ book }: { book: Product }) {
             quantity: 1,
           });
         }
+        requestBundlePrompt();
         router.push("/koszyk");
       }}
     >

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, Menu, X } from "lucide-react";
 import { useState } from "react";
-import { useCartHydrated, useCartStore } from "@/lib/cart-store";
+import { requestBundlePrompt, useCartHydrated, useCartStore } from "@/lib/cart-store";
 export function Header() {
   const path = usePathname(),
     [open, setOpen] = useState(false),
@@ -47,6 +47,7 @@ export function Header() {
           className="bag"
           aria-label={"Koszyk, produktów: " + (ready ? count : 0)}
           href="/koszyk"
+          onNavigate={requestBundlePrompt}
         >
           <ShoppingBag strokeWidth={1.35} />
           {ready && count > 0 && <b>{count}</b>}

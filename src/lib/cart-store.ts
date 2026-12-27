@@ -231,3 +231,9 @@ function notifyCartChanged() {
 
   window.dispatchEvent(new Event(cartChangedEvent));
 }
+
+// One-shot navigation intent, never persisted with the customer's items.
+export const useBundlePrompt = create(() => ({ pending: false }));
+export function requestBundlePrompt() {
+  useBundlePrompt.setState({ pending: true });
+}

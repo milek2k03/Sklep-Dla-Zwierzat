@@ -4,13 +4,17 @@ import { bundleDiscount, bundleOffers } from "@/lib/bundles";
 import { canBuyBook, previewBook } from "@/lib/inventory";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { formatPrice } from "@/lib/format";
 import {
   trackConversionEvent,
   getConversionIdentity,
 } from "@/lib/conversion-client";
-import { useCartStore, useCartHydrated } from "@/lib/cart-store";
+import {
+  useBundlePrompt,
+  useCartStore,
+  useCartHydrated,
+} from "@/lib/cart-store";
 import { Cover, ProductCard } from "./ProductCard";
 import type { Product } from "@/types/product";
 export function CartView({
@@ -35,6 +39,13 @@ export function CartView({
       o.missing.length &&
       (!selected.length || o.missing.length < o.books.length),
   );
+  const prompt = useRef<HTMLDialogElement>(null);
+  const pending = useBundlePrompt((s) => s.pending);
+  useEffect(() => {
+    if (!ready || checkout || !pending) return;
+    useBundlePrompt.setState({ pending: false });
+    prompt.current?.showModal();
+  }, [ready, checkout, pending]);
   const suggestions = books.filter(
     (b) => !selected.includes(b) && !offers.some((o) => o.books.includes(b)),
   );
@@ -87,6 +98,38 @@ export function CartView({
   }
   return (
     <section className="wrap paper narrow basket">
+      {ready && !checkout && offers[0] && (
+        <dialog
+          ref={prompt}
+          className="bundle-popup"
+          aria-label="Propozycja pakietu e-booków"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) e.currentTarget.close();
+          }}
+        >
+          <div>
+            <button
+              type="button"
+              className="bundle-close"
+              aria-label="Zamknij"
+              onClick={() => prompt.current?.close()}
+            >
+              <X size={22} />
+            </button>
+            <BundlePanel
+              offer={offers[0]}
+              onAdded={() => prompt.current?.close()}
+            />
+            <button
+              type="button"
+              className="bundle-skip"
+              onClick={() => prompt.current?.close()}
+            >
+              Przejdź do koszyka bez pakietu
+            </button>
+          </div>
+        </dialog>
+      )}
       <h1>{checkout ? "Zamówienie" : "Twój koszyk"}</h1>
       {!ready ? (
         <p>Wczytywanie…</p>

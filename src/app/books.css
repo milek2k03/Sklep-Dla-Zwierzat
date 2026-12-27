@@ -872,3 +872,59 @@ body:not(:has(.mast)) button.bg-\[\#1f1f1f\] {
     max-width: 96px;
   }
 }
+
+body:has(.bundle-popup[open]) {
+  overflow: hidden;
+}
+dialog.bundle-popup {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: inherit;
+  background: #f7efdf;
+  width: min(820px, 94vw);
+  max-height: 90dvh;
+  box-shadow: 0 18px 70px #29120d44;
+  overscroll-behavior: contain;
+}
+.bundle-popup::backdrop {
+  background: rgb(37 19 9 / 58%);
+}
+.paper .bundle-popup .collection {
+  margin: 0;
+  border: 0;
+  padding: 48px clamp(18px, 4vw, 36px) 12px;
+}
+.bundle-close {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.bundle-skip {
+  display: block;
+  margin: 0 auto;
+  padding: 12px 12px 22px;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 720px) {
+  .paper .bundle-popup .collection {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .bundle-popup .collection > div {
+    flex: auto;
+  }
+  .bundle-popup .collection-art {
+    width: 100%;
+  }
+  .bundle-popup .collection-art .cover.original {
+    max-width: 80px;
+  }
+}

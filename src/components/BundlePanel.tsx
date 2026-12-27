@@ -8,9 +8,11 @@ import { Cover } from "./ProductCard";
 export function BundlePanel({
   offer,
   home = false,
+  onAdded,
 }: {
   offer: ReturnType<typeof bundleOffers>[number];
   home?: boolean;
+  onAdded?: () => void;
 }) {
   const { title, books, missing, regular, price, saving, extra } = offer;
   const cart = useCartStore(),
@@ -23,6 +25,7 @@ export function BundlePanel({
     for (const b of missing)
       if (!cart.items.some((i) => i.product.slug === b.slug))
         cart.addItem(b, 1);
+    onAdded?.();
     if (home) router.push("/koszyk");
   }
   return (
