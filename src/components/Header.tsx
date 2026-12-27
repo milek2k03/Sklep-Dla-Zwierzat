@@ -58,6 +58,7 @@ export function Header({ catalog }: { catalog: string[] }) {
             aria-label={"Koszyk, produktów: " + (ready ? count : 0)}
             href="/koszyk"
             onNavigate={(e) => {
+              if (!ready || count === catalog.length) return;
               e.preventDefault();
               requestBundlePrompt();
             }}
