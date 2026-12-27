@@ -96,3 +96,8 @@ export async function POST(request: NextRequest) {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export async function GET() {
+  const books = await getPublishedProducts();
+  return NextResponse.json(books.filter(b=>getCartLimit(b)>0),{headers:{"Cache-Control":"no-store"}});
+}

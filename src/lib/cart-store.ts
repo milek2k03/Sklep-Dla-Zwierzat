@@ -174,6 +174,11 @@ export const useCartStore = create<CartState>()(
   ),
 );
 
+export function selectedSlugs(catalog: string[], items: CartItem[]) {
+  const saved = new Set(items.map(item => item.product.slug));
+  return new Set(catalog.filter(slug => saved.has(slug)));
+}
+
 export function getCartItemsCount(items: CartItem[]) {
   return items.reduce((total, item) => total + item.quantity, 0);
 }

@@ -891,40 +891,176 @@ dialog.bundle-popup {
 .bundle-popup::backdrop {
   background: rgb(37 19 9 / 58%);
 }
-.paper .bundle-popup .collection {
-  margin: 0;
-  border: 0;
-  padding: 48px clamp(18px, 4vw, 36px) 12px;
+
+dialog.bundle-popup {
+  width: min(960px, 94vw);
+  background: #fffbf6;
+  border-radius: 14px;
+  color: #321b14;
 }
-.bundle-close {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  display: grid;
-  place-items: center;
+.rec-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  --pad: clamp(16px, 3vw, 34px);
+  --edge: 1px solid #e6d5c5;
+}
+.rec-heading,
+.rec-foot,
+.rec-actions,
+.rec-deal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rec-heading,
+.rec-foot {
+  padding: 18px var(--pad);
+}
+.rec-heading {
+  border-bottom: var(--edge);
+}
+.rec-heading strong {
+  font-size: 14px;
+  color: #994326;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rec-heading h2 {
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.15;
+  margin-top: 4px;
+}
+.rec-shell :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  background: white;
+  border: var(--edge);
+  padding: 10px 18px;
+  border-radius: 30px;
+}
+.rec-shell :is(button, a):hover {
+  filter: brightness(0.94);
+}
+.rec-heading button {
+  padding: 0;
   width: 44px;
-  height: 44px;
+  flex-shrink: 0;
 }
-.bundle-skip {
-  display: block;
-  margin: 0 auto;
-  padding: 12px 12px 22px;
-  font-size: 16px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.rec-body {
+  padding: 24px var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-@media (max-width: 720px) {
-  .paper .bundle-popup .collection {
-    flex-direction: column;
-    gap: 14px;
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.rec-grid article {
+  display: grid;
+  grid-template-columns: 95px 1fr;
+  gap: 16px;
+  background: white;
+  border: var(--edge);
+  border-radius: 11px;
+  padding: 14px;
+}
+.rec-grid article:only-child {
+  grid-column: 1/-1;
+}
+.rec-grid .cover.original {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  align-self: center;
+}
+.rec-grid article > div {
+  display: flex;
+  flex-direction: column;
+}
+.rec-grid small {
+  color: #785c4d;
+}
+.rec-grid h3 {
+  font-size: 26px;
+  line-height: 1.14;
+  margin: 4px 0 12px;
+}
+.rec-actions {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.rec-actions button {
+  padding: 6px 12px;
+  color: #994326;
+  border-color: #ba6949;
+  border-radius: 8px;
+}
+.rec-deal {
+  background: #f5edda;
+  color: #474e25;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.rec-deal:only-child {
+  line-height: 1.5;
+}
+.rec-deal button,
+.rec-foot a {
+  background: #994326;
+  color: white;
+  border: 0;
+}
+.rec-foot {
+  border-top: var(--edge);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.rec-foot a {
+  background: #301e17;
+}
+@media (max-width: 760px) {
+  .rec-grid {
+    grid-template-columns: 1fr;
   }
-  .bundle-popup .collection > div {
-    flex: auto;
+  .rec-grid article {
+    grid-template-columns: 74px 1fr;
+    padding: 10px;
+    gap: 10px;
   }
-  .bundle-popup .collection-art {
+  .rec-body {
+    padding-block: 14px;
+  }
+  .rec-grid h3 {
+    font-size: 22px;
+  }
+  .rec-actions {
+    gap: 4px;
+    font-size: 15px;
+  }
+  .rec-actions button {
+    padding: 4px 7px;
+  }
+  .rec-foot {
+    gap: 6px;
+    padding-block: 10px;
+  }
+  .rec-foot > * {
     width: 100%;
   }
-  .bundle-popup .collection-art .cover.original {
-    max-width: 80px;
+  .rec-foot a {
+    order: -1;
+  }
+  .rec-deal button {
+    width: 100%;
   }
 }

@@ -3,6 +3,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/cormorant-garamond";
 import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 import "@fontsource-variable/lora/wght-italic.css";
+import { getPublishedProducts } from "@/lib/products";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Providers } from "@/components/Providers";
@@ -20,11 +21,16 @@ export const metadata: Metadata = {
     "E-booki kulinarne z przepisami na co dzień, planami tygodniowymi i interaktywnymi listami zakupów.",
   icons: { icon: "/icon.svg" },
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const catalog = await getPublishedProducts({ includeAdminTests: true });
   return (
     <html lang="pl" data-scroll-behavior="smooth">
       <body className="flex min-h-screen flex-col">
-        <Header />
+        <Header catalog={catalog.map((book) => book.slug)} />
         <main className="flex-1">{children}</main>
         <Footer />
         <Providers />
