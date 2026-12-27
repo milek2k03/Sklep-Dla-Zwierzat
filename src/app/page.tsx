@@ -1,3 +1,5 @@
+import { BundlePanel } from "@/components/BundlePanel";
+import { bundleOffers } from "@/lib/bundles";
 import { homeContent, type HomeContent } from "@/lib/home-content";
 import { Newsletter } from "@/components/Newsletter";
 import { Reviews } from "@/components/Reviews";
@@ -39,9 +41,15 @@ export default async function Home({
   const list = books.filter(
     (b) =>
       (!kategoria || b.category === kategoria) &&
-      normalize([b.name, b.description, ...b.features].join(" ")).includes(
-        normalize(q.trim()),
-      ),
+      normalize(
+        [
+          b.name,
+          b.description,
+          b.edition?.subtitle,
+          ...(b.edition?.chapters ?? []),
+          ...b.features,
+        ].join(" "),
+      ).includes(normalize(q.trim())),
   );
   return (
     <>
@@ -50,6 +58,9 @@ export default async function Home({
         {books.length ? (
           <>
             <h2>{content.catalog}</h2>
+            {bundleOffers(list, []).map((o) => (
+              <BundlePanel home key={o.title} offer={o} />
+            ))}
             <details open={Boolean(q || kategoria)}>
               <summary>Szukaj i filtruj</summary>
               <form action="/#ebooki" method="get" className="filters">
@@ -74,11 +85,14 @@ export default async function Home({
                 <button className="cta">Szukaj</button>
               </form>
             </details>
-            <div className="shelf">
+            <div className={list.length === 3 ? "shelf trilogy" : "shelf"}>
               {list.map((book) => (
                 <ProductCard key={book.slug} book={book} />
               ))}
             </div>
+            {list[0]?.edition && (
+              <p className="edition-notice">{list[0].edition.notice}</p>
+            )}
             {!list.length && (
               <p>
                 Brak wyników.{" "}

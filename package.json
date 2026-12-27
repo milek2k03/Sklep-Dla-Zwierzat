@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "preview:books": "node backend-szczypta/preview.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "quality": "npm run lint && npm run typecheck && npm run build",
     "audit:prod": "npm audit --omit=dev",
-    "test:backend": "node backend-szczypta/test.mjs && node backend-szczypta/test-downloads.mjs"
+    "test:backend": "node backend-szczypta/test.mjs && node backend-szczypta/test-downloads.mjs && node backend-szczypta/test-bundles.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",

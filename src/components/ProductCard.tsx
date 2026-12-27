@@ -24,14 +24,36 @@ export function ProductCard({ book }: { book: Product }) {
     <Link className="volume" href={"/produkt/" + book.slug}>
       <Cover book={book} />
       {book.tag && <span className="book-tag">{book.tag}</span>}
+      {book.edition && (
+        <span className="edition-number" style={{ color: book.edition.accent }}>
+          Tom {String(book.edition.volume).padStart(2, "0")} · PDF
+        </span>
+      )}
       <h3>{book.name}</h3>
-      <p>{book.features.slice(0, 2).join(" • ")}</p>
+      {book.edition ? (
+        <>
+          <p>{book.edition.subtitle}</p>
+          <p className="edition-stats">
+            {book.edition.recipes} przepisów · {book.edition.pages} stron
+            <br />
+            {book.edition.lists} interaktywnych list zakupów
+            <br />
+            Orientacyjne wartości odżywcze
+          </p>
+        </>
+      ) : (
+        <p>{book.features.slice(0, 2).join(" • ")}</p>
+      )}
       {book.isBundle && <p>Pakiet • jeden wspólny PDF</p>}
       <strong>
         {book.compareAtPrice && book.compareAtPrice > book.price ? (
           <del className="mr-3 text-sm">{formatPrice(book.compareAtPrice)}</del>
         ) : null}
-        {book.price > 0 ? formatPrice(book.price) : "W przygotowaniu"}
+        {book.price > 0
+          ? formatPrice(book.price)
+          : book.edition
+            ? "Cena do ustalenia"
+            : "W przygotowaniu"}
       </strong>
       <span className="cta">
         {book.isBundle ? "Zobacz zestaw" : "Zobacz e-book"}

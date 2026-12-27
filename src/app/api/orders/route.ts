@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
         { status: 422 },
       );
     }
-    if (code && !testOrder.discountTotal)
+    if (code && (!testOrder.discountTotal || !testOrder.discountCode))
       return NextResponse.json(
         { message: "Nieaktywny lub nieprawidłowy kod rabatowy." },
         { status: 422 },
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
       discount,
     );
 
-    if (discountCode && !order.discountTotal) {
+    if (discountCode && (!order.discountTotal || !order.discountCode)) {
       return NextResponse.json(
         {
           error: "INVALID_DISCOUNT",

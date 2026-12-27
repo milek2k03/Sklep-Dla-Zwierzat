@@ -1,4 +1,5 @@
 import { getAdminSession } from "@/lib/supabase/admin";
+import editions from "./editions.json";
 import type { Product } from "@/types/product";
 import { productCategories } from "@/lib/product-categories";
 import { hasSupabaseBrowserEnv } from "@/lib/supabase/env";
@@ -42,6 +43,7 @@ function mapProductRow(row: ProductRow, options?: ProductMapOptions): Product {
 
   const product: Product = {
     id: row.sku,
+    edition: Object.hasOwn(editions, row.slug) ? editions[row.slug as keyof typeof editions] : undefined,
     slug: row.slug,
     name: row.name,
     price: Number(row.price),

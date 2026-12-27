@@ -1,6 +1,16 @@
 export type ProductCategory = string;
 
 export type Product = {
+  edition?: {
+    volume: number;
+    subtitle: string;
+    pages: number;
+    recipes: number;
+    lists: number;
+    chapters: string[];
+    notice: string;
+    accent: string;
+  };
   id: string;
   slug: string;
   name: string;

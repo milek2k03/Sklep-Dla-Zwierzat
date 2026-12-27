@@ -9,6 +9,7 @@ function rows(table: string): Row[] {
   if (table === "products")
     return (list as unknown as Product[]).map((b) => ({
       sku: b.id.toUpperCase(),
+      edition: b.edition,
       name: b.name,
       slug: b.slug,
       price: b.price,
@@ -32,6 +33,7 @@ function save(table: string, data: Row[]) {
     table === "products"
       ? data.map((r) => ({
           id: r.sku,
+          edition: r.edition,
           slug: r.slug,
           name: r.name,
           description: r.description,

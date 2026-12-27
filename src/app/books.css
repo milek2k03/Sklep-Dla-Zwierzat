@@ -745,3 +745,130 @@ body:not(:has(.mast)) button.bg-\[\#1f1f1f\] {
     min-width: 0;
   }
 }
+
+.edition-number {
+  font:
+    600 0.85rem/1.5 "DM Sans Variable",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  margin: 0.75rem 0;
+}
+.edition-stats,
+.edition-notice {
+  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+  line-height: 1.55;
+  color: #624c41;
+  margin-top: 1rem;
+}
+.edition-notice {
+  padding-block: 1.3rem;
+  border-block: 1px solid var(--line);
+  margin-top: 2rem;
+}
+.edition-chapters {
+  padding: 1rem 0;
+  border-block: 1px solid var(--line);
+  margin: 1rem 0;
+}
+.edition-chapters summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.edition-chapters ol {
+  margin-top: 1rem;
+}
+@media (min-width: 950px) {
+  .trilogy {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trilogy .volume h3 {
+    font-size: clamp(34px, 3.3vw, 48px);
+  }
+  .trilogy .volume {
+    font-size: clamp(16px, 1.25vw, 19px);
+  }
+  .trilogy .volume .cta {
+    font-size: clamp(16px, 1.35vw, 20px);
+    width: 95%;
+    padding-inline: 0.5em;
+  }
+}
+
+.paper .collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(18px, 3vw, 48px);
+  align-items: center;
+  background: #f7efdf;
+  border: 1px solid #dfcaae;
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 42px);
+  margin: 24px 0;
+  line-height: 1.55;
+}
+.collection-art {
+  display: flex;
+  flex: 1 1 235px;
+  justify-content: center;
+  padding: 8px;
+}
+.collection-art .cover.original {
+  width: 36%;
+  max-width: 168px;
+  height: auto;
+  object-fit: contain;
+  box-shadow: 0 6px 12px #44200030;
+  border-radius: 5px;
+}
+.collection-art img + img {
+  margin-left: -8%;
+}
+.collection-art img:first-child:not(:only-child) {
+  transform: rotate(-6deg);
+}
+.collection-art img:last-child:not(:only-child) {
+  transform: rotate(6deg);
+}
+.collection > div:last-child {
+  flex: 1.3 1 320px;
+  min-width: 0;
+}
+.paper .collection h3:not(.volume h3) {
+  font-size: clamp(26px, 3vw, 42px);
+  margin: 6px 0 10px;
+  line-height: 1.08;
+}
+.collection-label,
+.collection-save {
+  color: #48541e;
+  font-weight: 600;
+}
+.collection-label {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 14px;
+}
+.collection-price b {
+  font-size: 1.4em;
+  margin: 0 5px;
+}
+.collection-price s {
+  color: #735545;
+}
+.paper .collection .cta {
+  font-size: 18px;
+  margin-top: 16px;
+  padding: 12px 20px;
+  min-height: 48px;
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 720px) {
+  .paper .collection {
+    text-align: center;
+  }
+  .collection-art .cover.original {
+    max-width: 96px;
+  }
+}

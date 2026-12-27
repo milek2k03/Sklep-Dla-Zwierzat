@@ -1,4 +1,4 @@
-import { canBuyBook } from "@/lib/inventory";
+import { canBuyBook, previewBook } from "@/lib/inventory";
 import { notFound } from "next/navigation";
 import {
   getPublishedProductBySlug,
@@ -16,11 +16,11 @@ export async function generateMetadata({ params }: Props) {
   const b = await getPublishedProductBySlug((await params).slug);
   return b
     ? {
-        title: b.name,
+        title: b.edition ? b.name + " – " + b.edition.subtitle : b.name,
         description: b.description,
         alternates: { canonical: "/produkt/" + b.slug },
         openGraph: {
-          title: b.name,
+          title: b.edition ? b.name + " – " + b.edition.subtitle : b.name,
           description: b.description,
           images: b.imageUrl ? [b.imageUrl] : [],
         },
@@ -38,11 +38,17 @@ export default async function Book({ params }: Props) {
       <div className="spread">
         <Cover book={book} />
         <article>
-          <p>E-book kulinarny · PDF</p>
+          <p className="edition-number" style={{ color: book.edition?.accent }}>
+            {book.edition ? "Tom 0" + book.edition.volume + " · " : ""}E-book
+            kulinarny · PDF
+          </p>
           <h1>{book.name}</h1>
           <p className="subtitle">{book.description}</p>
           {book.price > 0 && <h3>{formatPrice(book.price)}</h3>}
-          {canBuyBook(book) ? (
+          {previewBook(book) && (
+            <p>Cena do ustalenia · tylko podgląd koszyka</p>
+          )}
+          {canBuyBook(book) || previewBook(book) ? (
             <Buy book={book} />
           ) : (
             <p>
@@ -54,6 +60,18 @@ export default async function Book({ params }: Props) {
               <li key={i}>{f}</li>
             ))}
           </ul>
+          {book.edition && (
+            <details className="edition-chapters">
+              <summary>Spis rozdziałów</summary>
+              <ol>
+                {book.edition.chapters.map((chapter, i) => (
+                  <li key={chapter}>
+                    {i + 1}. {chapter}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           <p>
             Po opłaceniu zamówienia otrzymasz PDF w załączniku e-mail. Przy
             większych plikach wyślemy bezpieczny link do pobrania.
@@ -61,6 +79,7 @@ export default async function Book({ params }: Props) {
         </article>
       </div>
       <Preview pages={book.imageUrls?.slice(1) ?? []} />
+      {book.edition && <p className="edition-notice">{book.edition.notice}</p>}
       <Reviews slug={book.slug} />
       {all.length > 1 && (
         <>

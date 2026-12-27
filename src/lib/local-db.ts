@@ -5,7 +5,11 @@ import path from "node:path";
 import { products } from "./book-seed";
 import { productCategories } from "./product-categories";
 
-export const folder = path.join(process.cwd(), ".books");
+export const folder = path.join(
+  process.cwd(),
+  ".books",
+  localMode() && process.env.SC_SERIES_PREVIEW === "1" ? "series" : "",
+);
 export const privateFolder = path.join(folder, "private");
 export function localMode() {
   return (

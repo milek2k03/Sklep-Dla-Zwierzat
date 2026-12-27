@@ -1,5 +1,7 @@
 "use client";
-import { canBuyBook } from "@/lib/inventory";
+import { BundlePanel } from "./BundlePanel";
+import { bundleDiscount, bundleOffers } from "@/lib/bundles";
+import { canBuyBook, previewBook } from "@/lib/inventory";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
@@ -27,8 +29,21 @@ export function CartView({
   const selected = books.filter((b) =>
     cart.items.some((i) => i.product.slug === b.slug),
   );
-  const suggestions = books.filter((b) => !selected.includes(b));
-  const total = selected.reduce((sum, b) => sum + b.price, 0);
+  const savings = bundleDiscount(selected);
+  const offers = bundleOffers(books, selected).filter(
+    (o) =>
+      o.missing.length &&
+      (!selected.length || o.missing.length < o.books.length),
+  );
+  const suggestions = books.filter(
+    (b) => !selected.includes(b) && !offers.some((o) => o.books.includes(b)),
+  );
+  const dryRun = preview && selected.some(previewBook);
+  const [checked, setChecked] = useState("");
+  const selection = selected.map((b) => b.slug).join(",");
+  const total =
+    selected.reduce((sum, b) => sum + Math.round(b.price * 100), 0) / 100 -
+    savings;
   const tracked = useRef(false);
   useEffect(() => {
     if (ready && checkout && selected.length && !tracked.current) {
@@ -42,6 +57,10 @@ export function CartView({
   }, [ready, checkout, selected.length, total]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (dryRun) {
+      setChecked(selection);
+      return;
+    }
     setBusy(true);
     setError("");
     const data = new FormData(e.currentTarget);
@@ -85,7 +104,9 @@ export function CartView({
               <div key={b.slug} className="row basket-item">
                 <Cover book={b} />
                 <Link href={"/produkt/" + b.slug}>{b.name} · PDF</Link>
-                <strong>{formatPrice(b.price)}</strong>
+                <strong>
+                  {previewBook(b) ? "Cena do ustalenia" : formatPrice(b.price)}
+                </strong>
                 <button
                   aria-label={"Usuń " + b.name}
                   onClick={() => cart.removeItem(b.slug)}
@@ -95,80 +116,112 @@ export function CartView({
               </div>
             ))}
             <hr />
+            {savings > 0 && (
+              <div className="row" role="status">
+                <span>Rabat za pakiet</span>
+                <strong>−{formatPrice(savings)}</strong>
+              </div>
+            )}
             <div className="row">
               <strong>Razem</strong>
-              <strong>{formatPrice(total)}</strong>
+              <strong>
+                {dryRun ? "Cena do ustalenia" : formatPrice(total)}
+              </strong>
             </div>
             <p>
               Po płatności wyślemy PDF w załączniku e-mail. Przy większych
               zamówieniach otrzymasz linki do pobrania.
             </p>
           </div>
-          {selected.some((b) => !canBuyBook(b)) ? (
+          {!checkout &&
+            offers.map((o) => <BundlePanel key={o.title} offer={o} />)}
+          {selected.some((b) => !canBuyBook(b) && !previewBook(b)) ? (
             <p>Usuń niedostępne pozycje, aby kontynuować.</p>
           ) : checkout ? (
-            <form onSubmit={submit} className="checkout-fields">
-              <label>
-                Imię i nazwisko
-                <input
-                  autoComplete="name"
-                  name="fullName"
-                  minLength={3}
-                  required
-                />
-              </label>
-              <label>
-                E-mail do pobrania e-booków
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  required
-                />
-              </label>
-              <label>
-                Kod rabatowy (opcjonalnie)
-                <input
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  name="discountCode"
-                  maxLength={40}
-                />
-              </label>
-              <p>
-                Na każdej stronie PDF umieścimy adres e-mail podany przy
-                zakupie. Kod dostępu jest potrzebny tylko do pobierania przez
-                stronę.
-              </p>
-              <label>
-                <input name="termsAccepted" type="checkbox" required />{" "}
-                Akceptuję <Link href="/regulamin">regulamin</Link> i proszę o
-                dostęp do PDF po opłaceniu zamówienia.
-              </label>
-              <label>
-                <input name="marketingConsent" type="checkbox" /> Chcę
-                otrzymywać od Szczypty Ciepła na podany adres e-mail wiadomości
-                o produktach i promocjach. Zgoda jest opcjonalna, można ją
-                wycofać w każdej chwili, pisząc na adres kontaktowy sklepu.
-                Zakup nie wymaga tej zgody.
-              </label>
-              <p>
-                <Link href="/polityka-prywatnosci">Polityka prywatności</Link>
-              </p>
-              {preview && (
+            dryRun && checked === selection ? (
+              <div role="status" className="box">
+                <h2>Podgląd zamówienia</h2>
                 <p>
-                  Podgląd lokalny. Płatności i wysyłka wiadomości są wyłączone.
+                  Formularz wypełniono poprawnie. Ceny czekają na zatwierdzenie.
+                  Nie zapisano zamówienia, nie pobrano pieniędzy i nie wysłano
+                  plików.
                 </p>
-              )}
-              <button disabled={busy} className="cta disabled:opacity-60">
-                {busy
-                  ? "Przekierowanie…"
-                  : preview
-                    ? "Złóż zamówienie testowe"
-                    : "Zamawiam i płacę"}
-              </button>
-              {error && <p role="alert">{error}</p>}
-            </form>
+                <Link className="cta" href="/#ebooki">
+                  Wróć do e-booków
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={submit} className="checkout-fields">
+                <label>
+                  Imię i nazwisko
+                  <input
+                    autoComplete="name"
+                    name="fullName"
+                    minLength={3}
+                    required
+                  />
+                </label>
+                <label>
+                  E-mail do pobrania e-booków
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                  />
+                </label>
+                {savings > 0 && (
+                  <p>Rabatu za pakiet nie łączymy z kodami rabatowymi.</p>
+                )}
+                {!dryRun && !savings && (
+                  <label>
+                    Kod rabatowy (opcjonalnie)
+                    <input
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      name="discountCode"
+                      maxLength={40}
+                    />
+                  </label>
+                )}
+                <p>
+                  Na każdej stronie PDF umieścimy adres e-mail podany przy
+                  zakupie. Kod dostępu jest potrzebny tylko do pobierania przez
+                  stronę.
+                </p>
+                <label>
+                  <input name="termsAccepted" type="checkbox" required />{" "}
+                  Akceptuję <Link href="/regulamin">regulamin</Link> i proszę o
+                  dostęp do PDF po opłaceniu zamówienia.
+                </label>
+                <label>
+                  <input name="marketingConsent" type="checkbox" /> Chcę
+                  otrzymywać od Szczypty Ciepła na podany adres e-mail
+                  wiadomości o produktach i promocjach. Zgoda jest opcjonalna,
+                  można ją wycofać w każdej chwili, pisząc na adres kontaktowy
+                  sklepu. Zakup nie wymaga tej zgody.
+                </label>
+                <p>
+                  <Link href="/polityka-prywatnosci">Polityka prywatności</Link>
+                </p>
+                {preview && (
+                  <p>
+                    Podgląd lokalny. Płatności i wysyłka wiadomości są
+                    wyłączone.
+                  </p>
+                )}
+                <button disabled={busy} className="cta disabled:opacity-60">
+                  {busy
+                    ? "Przekierowanie…"
+                    : dryRun
+                      ? "Sprawdź formularz"
+                      : preview
+                        ? "Złóż zamówienie testowe"
+                        : "Zamawiam i płacę"}
+                </button>
+                {error && <p role="alert">{error}</p>}
+              </form>
+            )
           ) : (
             <Link href="/zamowienie" className="cta">
               Przejdź do zamówienia
@@ -176,6 +229,10 @@ export function CartView({
           )}
         </>
       )}
+      {ready &&
+        !checkout &&
+        !selected.length &&
+        offers.map((o) => <BundlePanel key={o.title} offer={o} />)}
       {!checkout && suggestions.length > 0 && (
         <>
           <h3>Odkryj serię</h3>

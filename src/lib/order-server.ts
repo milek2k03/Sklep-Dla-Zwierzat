@@ -1,3 +1,4 @@
+import { bundleDiscount } from "./bundles";
 import { z } from "zod";
 
 import {
@@ -130,10 +131,12 @@ export function buildVerifiedOrder(
       0,
     ),
   );
-  const appliedDiscount = input.discountCode
-    ? applyDiscountToItems(discount, items)
-    : null;
-  const discountTotal = appliedDiscount?.total ?? 0;
+  const savings = bundleDiscount(items.map((i) => i.product));
+  const appliedDiscount =
+    !savings && input.discountCode
+      ? applyDiscountToItems(discount, items)
+      : null;
+  const discountTotal = appliedDiscount?.total ?? savings;
   const discountedSubtotal = roundMoney(Math.max(0, subtotal - discountTotal));
   const total = roundMoney(discountedSubtotal);
   return {
@@ -150,8 +153,9 @@ export function buildVerifiedOrder(
     deliveryMethod: "pdf",
     deliveryCost: 0,
     subtotal,
-    discountCode:
-      appliedDiscount?.code ?? normalizeDiscountCode(input.discountCode),
+    discountCode: savings
+      ? undefined
+      : (appliedDiscount?.code ?? normalizeDiscountCode(input.discountCode)),
     discountPercent: appliedDiscount?.percent,
     discountTotal,
     total,

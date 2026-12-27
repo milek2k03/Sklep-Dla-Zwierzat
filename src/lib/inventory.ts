@@ -9,8 +9,19 @@ export function canBuyBook(book: Product) {
   );
 }
 
-// One license per title in a cart. Other purchases never affect this limit.
+export function previewBook(b: Product) {
+  return (
+    process.env.NODE_ENV === "development" &&
+    !!b.edition &&
+    !!b.imageUrl &&
+    !!b.hasPdf &&
+    b.isActive !== false &&
+    b.price === 0
+  );
+}
+// One copy per title. Preview items never qualify for checkout.
 export function getCartLimit(product: Product) {
+  if (previewBook(product)) return 1;
   return canBuyBook(product) ? 1 : 0;
 }
 

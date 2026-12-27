@@ -1,0 +1,59 @@
+{
+  "na-co-dzien": {
+    "volume": 1,
+    "subtitle": "Obiady i posiłki do pracy",
+    "pages": 100,
+    "recipes": 61,
+    "lists": 10,
+    "chapters": [
+      "Makarony i kluski",
+      "Na zimno do pracy",
+      "Kurczak i indyk",
+      "Mięso i ryby",
+      "Ryż i kasze",
+      "Przy kuchennym stole",
+      "Prosto z piekarnika",
+      "Zupy i kremy"
+    ],
+    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "accent": "#984632"
+  },
+  "lekko-i-fit": {
+    "volume": 2,
+    "subtitle": "Śniadania, obiady i kolacje",
+    "pages": 109,
+    "recipes": 65,
+    "lists": 12,
+    "chapters": [
+      "Słodkie śniadania",
+      "Na słono o poranku",
+      "Do pracy i na uczelnię",
+      "Kurczak i indyk",
+      "Ryby i krewetki",
+      "Rośliny w roli głównej",
+      "Makarony i kasze",
+      "Na ciepłą kolację"
+    ],
+    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "accent": "#4D602F"
+  },
+  "na-slodko": {
+    "volume": 3,
+    "subtitle": "Desery na każdą okazję",
+    "pages": 86,
+    "recipes": 50,
+    "lists": 8,
+    "chapters": [
+      "Desery w szklance",
+      "Owoce na ciepło",
+      "Małe wypieki",
+      "Bez piekarnika",
+      "Z patelni i gofrownicy",
+      "Prosto z zamrażarki",
+      "Do filiżanki kawy",
+      "Na wyjątkowy wieczór"
+    ],
+    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "accent": "#8C3F53"
+  }
+}
