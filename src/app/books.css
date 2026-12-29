@@ -1064,3 +1064,28 @@ dialog.bundle-popup {
     width: 100%;
   }
 }
+
+.paper .book-info h1,
+.paper .shelf .volume h3 {
+  font: 600 clamp(2.35rem, 4vw, 3.75rem)/1.12 var(--font-geist-sans);
+  letter-spacing: -0.035em;
+}
+.paper .shelf .volume h3 {
+  font-size: clamp(1.55rem, 2.2vw, 2rem);
+}
+.book-info .book-description {
+  font: 400 clamp(1.05rem, 1.4vw, 1.25rem)/1.62 var(--font-geist-sans);
+  color: #50392e;
+  max-width: 52ch;
+}
+.book-price,
+.volume strong {
+  font: 650 clamp(1.25rem, 1.55vw, 1.5rem)/1.25 var(--font-geist-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.02em;
+}
+.book-price {
+  display: block;
+  font-size: clamp(1.8rem, 2.4vw, 2.15rem);
+  margin: 0.85em 0 0.5em;
+}

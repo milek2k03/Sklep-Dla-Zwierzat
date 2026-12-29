@@ -15,7 +15,7 @@
       "Prosto z piekarnika",
       "Zupy i kremy"
     ],
-    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "notice": "E-book w formacie PDF. Nie wysyłamy wersji papierowej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne. Ilustracje powstały z pomocą AI. Przepisy nie były testowane w kuchni.",
     "accent": "#984632"
   },
   "lekko-i-fit": {
@@ -34,7 +34,7 @@
       "Makarony i kasze",
       "Na ciepłą kolację"
     ],
-    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "notice": "E-book w formacie PDF. Nie wysyłamy wersji papierowej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne. Ilustracje powstały z pomocą AI. Przepisy nie były testowane w kuchni.",
     "accent": "#4D602F"
   },
   "na-slodko": {
@@ -53,7 +53,7 @@
       "Do filiżanki kawy",
       "Na wyjątkowy wieczór"
     ],
-    "notice": "Produkt cyfrowy — e-book w formacie PDF. Bez produktu fizycznego i wysyłki kurierskiej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne, ilustracje wygenerowano z pomocą AI, a przepisy nie były testowane w rzeczywistej kuchni.",
+    "notice": "E-book w formacie PDF. Nie wysyłamy wersji papierowej. Funkcje interaktywne wymagają czytnika PDF obsługującego formularze. Wartości odżywcze są orientacyjne. Ilustracje powstały z pomocą AI. Przepisy nie były testowane w kuchni.",
     "accent": "#8C3F53"
   }
 }

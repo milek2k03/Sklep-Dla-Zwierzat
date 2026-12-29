@@ -17,11 +17,11 @@ export async function generateMetadata({ params }: Props) {
   const b = await getPublishedProductBySlug((await params).slug);
   return b
     ? {
-        title: b.edition ? b.name + " – " + b.edition.subtitle : b.name,
+        title: b.edition ? b.name + ". " + b.edition.subtitle : b.name,
         description: b.description,
         alternates: { canonical: "/produkt/" + b.slug },
         openGraph: {
-          title: b.edition ? b.name + " – " + b.edition.subtitle : b.name,
+          title: b.edition ? b.name + ". " + b.edition.subtitle : b.name,
           description: b.description,
           images: b.imageUrl ? [b.imageUrl] : [],
         },
@@ -38,14 +38,14 @@ export default async function Book({ params }: Props) {
       <ProductViewTracker product={book} />
       <div className="spread">
         <Cover eager book={book} />
-        <article>
+        <article className="book-info">
           <p className="edition-number" style={{ color: book.edition?.accent }}>
             {book.edition ? "Tom 0" + book.edition.volume + " · " : ""}E-book
             kulinarny · PDF
           </p>
           <h1>{book.name}</h1>
-          <p className="subtitle">{book.description}</p>
-          {book.price > 0 && <h3>{formatPrice(book.price)}</h3>}
+          <p className="book-description">{book.description}</p>
+          {book.price > 0 && <strong className="book-price">{formatPrice(book.price)}</strong>}
           {previewBook(book) && (
             <p>Cena do ustalenia · tylko podgląd koszyka</p>
           )}

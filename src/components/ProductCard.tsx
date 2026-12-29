@@ -11,7 +11,7 @@ export function Cover({ book, eager = false }: { book: Product; eager?: boolean 
       width={720}
       height={960}
       className={"cover " + (book.imageUrl ? "original" : "")}
-      alt={book.imageUrl ? "Okładka – " + book.name : ""}
+      alt={book.imageUrl ? "Okładka książki „" + book.name + "”" : ""}
       src={
         book.imageUrl ||
         (book.slug === "lekko-i-fit"
