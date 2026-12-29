@@ -1089,3 +1089,166 @@ dialog.bundle-popup {
   font-size: clamp(1.8rem, 2.4vw, 2.15rem);
   margin: 0.85em 0 0.5em;
 }
+
+.tablets.trio > a {
+  width: 23%;
+  top: 19%;
+  left: 40%;
+  padding: 0.83%;
+  transform: rotate(-9deg);
+}
+.tablets.trio > a:nth-child(2) {
+  left: 58%;
+  top: 13%;
+  transform: rotate(0);
+  z-index: 1;
+}
+.tablets.trio > a:nth-child(3) {
+  left: 78%;
+  top: 22%;
+  transform: rotate(9deg);
+}
+.tablets.trio > a:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .tablets.trio > a {
+    transition: scale 0.22s;
+  }
+  .tablets.trio > a:is(:hover, :focus-visible) {
+    scale: 1.07;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes appear-book {
+      from {
+        transform: translateY(12px);
+        opacity: 0.84;
+      }
+      to {
+        transform: none;
+        opacity: 1;
+      }
+    }
+    .shelf .volume,
+    .paper.spread article {
+      animation: appear-book linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+.book-info .edition-chapters ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 0 20px;
+  font-size: 1rem;
+}
+.book-info .edition-chapters li {
+  padding: 12px 0;
+}
+.mobile-order {
+  display: none;
+}
+body:has(.reader[open]) {
+  overflow: hidden;
+}
+dialog.reader {
+  width: min(96vw, 1280px);
+  max-height: 96dvh;
+}
+.reader > div:first-child {
+  justify-content: space-between;
+}
+.reader button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.reader > .samples {
+  height: calc(94dvh - 120px);
+  overflow: auto;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  margin: 6px 0;
+  background: #f1e7d8;
+}
+.reader .samples img {
+  height: 100%;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.reader .samples.enlarged {
+  justify-content: start;
+}
+.reader .samples.enlarged img {
+  height: auto;
+  min-width: max(100%, 800px);
+  cursor: zoom-out;
+}
+.payment-note {
+  color: var(--olive);
+  font-size: 1rem;
+}
+@media (max-width: 740px) {
+  .tablets.trio {
+    height: 61vw;
+  }
+  .tablets.trio > a {
+    left: 1%;
+    top: 12%;
+    width: 35%;
+    padding: 1.25%;
+  }
+  .tablets.trio > a:nth-child(2) {
+    left: 32.5%;
+    top: 5%;
+  }
+  .tablets.trio > a:nth-child(3) {
+    left: 64%;
+    top: 14%;
+  }
+  .mobile-order {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    background: #fffaf4f7;
+    z-index: 5;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -1px var(--line);
+    font-size: 15px;
+  }
+  .mobile-order strong {
+    display: block;
+    font-size: 18px;
+  }
+  .paper .mobile-order .cta {
+    font-size: 16px;
+    padding: 10px 16px;
+    min-height: 44px;
+  }
+}
+
+.basket .cart-saving {
+  background: #eef1e3;
+  color: #384618;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pitch .cta {
+  max-width: 100%;
+  font-size: clamp(16px, 1.8vw, 25px);
+  padding-inline: clamp(16px, 2.4vw, 36px);
+}

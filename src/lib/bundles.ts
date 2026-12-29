@@ -1,8 +1,9 @@
 import type { Product } from "@/types/product";
 import { canBuyBook } from "./inventory";
 
-// Seasonal sets can be added here. A title can receive only one bundle discount.
-const sets = [
+// Prices use integer grosze. The initial set applies only before the first CMS configuration.
+export type Bundle = { title: string; price: number; slugs: string[] };
+export const defaultSets: Bundle[] = [
   {
     title: "Kolekcja Szczypta Ciepła",
     price: 6990,
@@ -12,6 +13,15 @@ const sets = [
 
 export function bundleOffers(catalog: Product[], selected: Product[]) {
   const used = new Set<string>();
+  const sets = catalog.some((b) => b.bundle !== undefined)
+    ? Array.from(
+        new Map(
+          catalog.flatMap((b) =>
+            b.bundle ? [[b.bundle.slugs.join("/"), b.bundle] as const] : [],
+          ),
+        ).values(),
+      )
+    : defaultSets;
   return sets.flatMap(({ title, price, slugs }) => {
     const books = catalog.filter(
       (b) => slugs.includes(b.slug) && canBuyBook(b),

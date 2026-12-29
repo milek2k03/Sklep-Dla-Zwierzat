@@ -44,7 +44,7 @@ export function BundlePanel({
               )
             : title}
         </h3>
-        {!partial && books.every((b) => b.edition) && (
+        {!partial && books.length === 3 && books.every((b) => b.edition) && (
           <div>
             {sum("recipes")} przepisów · {sum("pages")} stron · {sum("lists")}{" "}
             list zakupów

@@ -4,7 +4,13 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const modules = { "@/lib/products": { products: [] } };
-for (const name of ["inventory", "discounts", "bundles", "order-server"]) {
+for (const name of [
+  "inventory",
+  "discounts",
+  "bundles",
+  "offer-plan",
+  "order-server",
+]) {
   const source = readFileSync("src/lib/" + name + ".ts", "utf8");
   const out = ts.transpileModule(source, {
     compilerOptions: {
@@ -47,6 +53,39 @@ assert.equal(order(1, 2, 0).total, 69.9);
 assert.equal(order(0, 1, 2, 3).total, 87.9);
 assert.equal(order(0, 1, 3).discountTotal, 0);
 assert.throws(() => order(0, 0, 1, 2));
+const { planSchema, applyPlan } = modules["./offer-plan"];
+const seasonal = {
+  title: "Wiosna",
+  price: 3900,
+  slugs: ["na-co-dzien", "wielkanoc"],
+  from: "2027-03-01",
+  to: "2027-04-04",
+};
+const plan = planSchema.parse({
+  releases: [{ slug: "wielkanoc", from: "2027-03-01", to: "2027-04-05" }],
+  bundles: [seasonal],
+});
+const scheduled = (date) => applyPlan(books, plan, new Date(date));
+const saving = (date) => modules["./bundles"].bundleDiscount(scheduled(date));
+assert.equal(scheduled("2027-02-28T22:59Z").length, 3);
+assert.equal(saving("2027-02-28T22:59Z"), 0);
+assert.equal(saving("2027-02-28T23:00Z"), 8.9);
+assert.equal(saving("2027-04-04T21:59Z"), 8.9);
+assert.equal(saving("2027-04-04T22:00Z"), 0);
+assert.equal(scheduled("2027-04-05T22:00Z").length, 3);
+assert.equal(
+  planSchema.safeParse({ ...plan, bundles: [seasonal, seasonal] }).success,
+  false,
+);
+assert.equal(
+  modules["./bundles"].bundleDiscount(
+    applyPlan(books, { releases: [], bundles: [] }),
+  ),
+  0,
+);
+console.log(
+  "PASS: Warsaw calendar, scheduled bundles, overlapping titles and disabled offers",
+);
 books[2].price = 2;
 assert.equal(order(0, 1, 2).total, 66.8);
 console.log(

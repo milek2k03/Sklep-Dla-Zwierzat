@@ -46,6 +46,7 @@ export default async function AdminConversionPage() {
   const result = await getConversionEvents();
   const events = result.events;
   const summary = buildConversionSummary(events);
+  const popupSessions = new Set(events.filter(e=>e.event_type==="add_to_cart" && e.metadata && typeof e.metadata==="object" && !Array.isArray(e.metadata) && e.metadata.source==="popup_bundle").map(e=>e.session_id).filter(Boolean)).size;
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
@@ -83,6 +84,7 @@ export default async function AdminConversionPage() {
         </div>
       ) : null}
 
+      <p className="mt-5">Uzupełnienie pakietu w oknie koszyka · {popupSessions} sesji wśród ostatnich {events.length} zdarzeń z 30 dni.</p>
       <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           icon={Eye}

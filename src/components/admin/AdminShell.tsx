@@ -79,6 +79,12 @@ const adminNavItems = [
     icon: MailCheck,
   },
   {
+    href: "/admin/pakiety",
+    label: "Pakiety i premiery",
+    description: "Ceny i terminy publikacji",
+    icon: BarChart3,
+  },
+  {
     href: "/admin/strona",
     label: "Strona główna",
     description: "Teksty, zdjęcia i FAQ",

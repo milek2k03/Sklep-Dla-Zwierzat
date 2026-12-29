@@ -114,6 +114,19 @@ export async function POST(request: NextRequest) {
         { status: 422 },
       );
     }
+    if (
+      parsedPayload.data.expectedTotal !== undefined &&
+      Math.round(
+        (testOrder.total + (code ? (testOrder.discountTotal ?? 0) : 0)) * 100,
+      ) !== parsedPayload.data.expectedTotal
+    )
+      return NextResponse.json(
+        {
+          message:
+            "Cena w koszyku się zmieniła. Odśwież stronę i sprawdź kwotę.",
+        },
+        { status: 409 },
+      );
     if (code && (!testOrder.discountTotal || !testOrder.discountCode))
       return NextResponse.json(
         { message: "Nieaktywny lub nieprawidłowy kod rabatowy." },
@@ -197,6 +210,19 @@ export async function POST(request: NextRequest) {
       discount,
     );
 
+    if (
+      parsedPayload.data.expectedTotal !== undefined &&
+      Math.round(
+        (order.total + (discountCode ? (order.discountTotal ?? 0) : 0)) * 100,
+      ) !== parsedPayload.data.expectedTotal
+    )
+      return NextResponse.json(
+        {
+          message:
+            "Cena w koszyku się zmieniła. Odśwież stronę i sprawdź kwotę.",
+        },
+        { status: 409 },
+      );
     if (discountCode && (!order.discountTotal || !order.discountCode)) {
       return NextResponse.json(
         {

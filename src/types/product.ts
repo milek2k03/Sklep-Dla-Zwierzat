@@ -1,6 +1,7 @@
 export type ProductCategory = string;
 
 export type Product = {
+  bundle?: import("@/lib/bundles").Bundle | null;
   edition?: {
     volume: number;
     subtitle: string;

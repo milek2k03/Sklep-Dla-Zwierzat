@@ -35,9 +35,43 @@ export default async function Book({ params }: Props) {
   if (!book) notFound();
   return (
     <section className="wrap paper">
+      {canBuyBook(book) && !book.id.startsWith("SC-TEST-") && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Product",
+              name: book.name,
+              description: book.description,
+              sku: book.id,
+              brand: { "@type": "Brand", name: "Szczypta Ciepła" },
+              image: new URL(
+                book.imageUrl!,
+                process.env.NEXT_PUBLIC_APP_URL ||
+                  "https://www.szczyptaciepla.pl",
+              ).href,
+              offers: {
+                "@type": "Offer",
+                price: book.price.toFixed(2),
+                priceCurrency: "PLN",
+                availability: "https://schema.org/InStock",
+                url: new URL(
+                  "/produkt/" + book.slug,
+                  process.env.NEXT_PUBLIC_APP_URL ||
+                    "https://www.szczyptaciepla.pl",
+                ).href,
+              },
+            }).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
       <ProductViewTracker product={book} />
       <div className="spread">
-        <Cover eager book={book} />
+        <div>
+          <Cover eager book={book} />
+          <Preview pages={book.imageUrls?.slice(1) ?? []} />
+        </div>
         <article className="book-info">
           <p className="edition-number" style={{ color: book.edition?.accent }}>
             {book.edition ? "Tom 0" + book.edition.volume + " · " : ""}E-book
@@ -45,7 +79,9 @@ export default async function Book({ params }: Props) {
           </p>
           <h1>{book.name}</h1>
           <p className="book-description">{book.description}</p>
-          {book.price > 0 && <strong className="book-price">{formatPrice(book.price)}</strong>}
+          {book.price > 0 && (
+            <strong className="book-price">{formatPrice(book.price)}</strong>
+          )}
           {previewBook(book) && (
             <p>Cena do ustalenia · tylko podgląd koszyka</p>
           )}
@@ -79,9 +115,19 @@ export default async function Book({ params }: Props) {
           </p>
         </article>
       </div>
-      <Preview pages={book.imageUrls?.slice(1) ?? []} />
+      {canBuyBook(book) && (
+        <div className="mobile-order">
+          <span>
+            {book.name}
+            <strong>{formatPrice(book.price)}</strong>
+          </span>
+          <Buy book={book} compact />
+        </div>
+      )}
       {book.edition && <p className="edition-notice">{book.edition.notice}</p>}
-      <Suspense fallback={null}><Reviews slug={book.slug} /></Suspense>
+      <Suspense fallback={null}>
+        <Reviews slug={book.slug} />
+      </Suspense>
       {all.length > 1 && (
         <>
           <h3>Pozostałe wydania</h3>

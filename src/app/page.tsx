@@ -11,18 +11,19 @@ import { contactAddressEmail } from "@/lib/local-books";
 import { getPublishedProducts } from "@/lib/products";
 import { Hero } from "@/components/Hero";
 import { ProductCard } from "@/components/ProductCard";
-const publicHomeContent = process.env.NODE_ENV === "production"
-  ? unstable_cache(homeContent, ["storefront-home"], { revalidate: 60 })
-  : homeContent;
+const publicHomeContent =
+  process.env.NODE_ENV === "production"
+    ? unstable_cache(homeContent, ["storefront-home"], { revalidate: 60 })
+    : homeContent;
 export const metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     title: "Szczypta Ciepła • E-booki kulinarne",
     locale: "pl_PL",
     type: "website",
-    images: ["/images/52c6.webp"],
+    images: ["/udostepnij"],
   },
-  twitter: { card: "summary_large_image", images: ["/images/52c6.webp"] },
+  twitter: { card: "summary_large_image", images: ["/udostepnij"] },
 };
 export const dynamic = "force-dynamic";
 export default async function Home({
@@ -58,13 +59,17 @@ export default async function Home({
   );
   return (
     <>
-      <Hero content={content} books={books.slice(0, 2)} />
+      <Hero
+        content={content}
+        books={books.slice(0, 3)}
+        deal={bundleOffers(list, [])[0]}
+      />
       <section id="ebooki" className="wrap paper">
         {books.length ? (
           <>
             <h2>{content.catalog}</h2>
             {bundleOffers(list, []).map((o) => (
-              <BundlePanel home key={o.title} offer={o} />
+              <BundlePanel home key={o.books[0].slug} offer={o} />
             ))}
             <details open={Boolean(q || kategoria)}>
               <summary>Szukaj i filtruj</summary>
@@ -115,7 +120,9 @@ export default async function Home({
           </>
         )}
       </section>
-      <Suspense fallback={null}><Reviews /></Suspense>
+      <Suspense fallback={null}>
+        <Reviews />
+      </Suspense>
       <About content={content} hasBooks={books.length > 0} />
       <section className="wrap paper questions" id="faq">
         <h2>Najczęstsze pytania</h2>

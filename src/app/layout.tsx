@@ -29,6 +29,11 @@ export default async function Layout({
   const catalog = await getPublishedProducts({ includeAdminTests: true });
   return (
     <html lang="pl" data-scroll-behavior="smooth">
+      <head>
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+          <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
+        )}
+      </head>
       <body className="flex min-h-screen flex-col">
         <Header catalog={catalog.map((book) => book.slug)} />
         <main className="flex-1">{children}</main>

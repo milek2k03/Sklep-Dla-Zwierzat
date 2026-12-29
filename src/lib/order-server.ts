@@ -25,6 +25,7 @@ export const orderRequestSchema = z
       })
       .optional()
       .nullable(),
+    expectedTotal: z.number().int().positive().optional(),
     termsAccepted: z.literal(true),
     marketingConsent: z.boolean().default(false),
     items: z

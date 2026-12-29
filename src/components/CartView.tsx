@@ -72,6 +72,7 @@ export function CartView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...Object.fromEntries(data),
+          expectedTotal: Math.round(total * 100),
           termsAccepted: data.has("termsAccepted"),
           marketingConsent: data.has("marketingConsent"),
           conversion: getConversionIdentity(),
@@ -119,8 +120,8 @@ export function CartView({
             ))}
             <hr />
             {savings > 0 && (
-              <div className="row" role="status">
-                <span>Rabat za pakiet</span>
+              <div className="row cart-saving" role="status">
+                <span>Oszczędzasz w pakiecie</span>
                 <strong>−{formatPrice(savings)}</strong>
               </div>
             )}
@@ -131,12 +132,12 @@ export function CartView({
               </strong>
             </div>
             <p>
-              Po płatności wyślemy PDF w załączniku e-mail. Przy większych
-              zamówieniach otrzymasz linki do pobrania.
+              Po płatności wyślemy e-mail z plikiem PDF lub linkami do pobrania
+              większych plików.
             </p>
           </div>
           {!checkout &&
-            offers.map((o) => <BundlePanel key={o.title} offer={o} />)}
+            offers.map((o) => <BundlePanel key={o.books[0].slug} offer={o} />)}
           {selected.some((b) => !canBuyBook(b) && !previewBook(b)) ? (
             <p>Usuń niedostępne pozycje, aby kontynuować.</p>
           ) : checkout ? (
@@ -154,6 +155,12 @@ export function CartView({
               </div>
             ) : (
               <form onSubmit={submit} className="checkout-fields">
+                {!preview && (
+                  <p className="payment-note">
+                    Płatność przez Stripe. Wybierz BLIK, kartę lub Apple Pay na
+                    obsługiwanym urządzeniu.
+                  </p>
+                )}
                 <label>
                   Imię i nazwisko
                   <input
@@ -164,7 +171,7 @@ export function CartView({
                   />
                 </label>
                 <label>
-                  E-mail do pobrania e-booków
+                  Adres e-mail do wysyłki PDF
                   <input
                     type="email"
                     name="email"
@@ -176,15 +183,18 @@ export function CartView({
                   <p>Rabatu za pakiet nie łączymy z kodami rabatowymi.</p>
                 )}
                 {!dryRun && !savings && (
-                  <label>
-                    Kod rabatowy (opcjonalnie)
-                    <input
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      name="discountCode"
-                      maxLength={40}
-                    />
-                  </label>
+                  <details>
+                    <summary>Mam kod rabatowy</summary>
+                    <label>
+                      Kod rabatowy
+                      <input
+                        autoCapitalize="characters"
+                        autoComplete="off"
+                        name="discountCode"
+                        maxLength={40}
+                      />
+                    </label>
+                  </details>
                 )}
                 <p>
                   Na każdej stronie PDF umieścimy adres e-mail podany przy
@@ -234,7 +244,7 @@ export function CartView({
       {ready &&
         !checkout &&
         !selected.length &&
-        offers.map((o) => <BundlePanel key={o.title} offer={o} />)}
+        offers.map((o) => <BundlePanel key={o.books[0].slug} offer={o} />)}
       {!checkout && suggestions.length > 0 && (
         <>
           <h3>Odkryj serię</h3>

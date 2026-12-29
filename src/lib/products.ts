@@ -1,3 +1,5 @@
+import { readPlan } from "./offer-storage";
+import { applyPlan } from "./offer-plan";
 import { cache } from "react";
 import { getAdminSession } from "@/lib/supabase/admin";
 import editions from "./editions.json";
@@ -44,7 +46,9 @@ function mapProductRow(row: ProductRow, options?: ProductMapOptions): Product {
 
   const product: Product = {
     id: row.sku,
-    edition: Object.hasOwn(editions, row.slug) ? editions[row.slug as keyof typeof editions] : undefined,
+    edition: Object.hasOwn(editions, row.slug)
+      ? editions[row.slug as keyof typeof editions]
+      : undefined,
     slug: row.slug,
     name: row.name,
     price: Number(row.price),
@@ -118,54 +122,71 @@ export async function getPublishedProducts(options?: {
   fallback?: boolean;
   includePurchasePrice?: boolean;
 }) {
-  const catalog = await loadCatalog(!!options?.includePurchasePrice, options?.fallback ?? true);
-  const showTests = options?.includeAdminTests &&
-    catalog.some(book => book.id.startsWith("SC-TEST-")) &&
+  const [catalog, plan] = await Promise.all([
+    loadCatalog(!!options?.includePurchasePrice, options?.fallback ?? true),
+    readPlan().catch(() => null),
+  ]);
+  if (!plan) {
+    console.error("Store offer plan unavailable");
+    return [];
+  }
+  const showTests =
+    options?.includeAdminTests &&
+    catalog.some((book) => book.id.startsWith("SC-TEST-")) &&
     (await getAdminSession()).status === "admin";
-  return showTests ? catalog : catalog.filter(book => !book.id.startsWith("SC-TEST-"));
+  return applyPlan(
+    showTests
+      ? catalog
+      : catalog.filter((book) => !book.id.startsWith("SC-TEST-")),
+    plan,
+  );
 }
 
 // React shares this read only within one render. Checkout always reads fresh prices.
-const loadCatalog = cache(async (includePurchasePrice: boolean, fallback: boolean): Promise<Product[]> => {
-  if (localMode()) {
-    const books = (await readBooks(products)).filter(
-      (b) => b.isActive !== false,
-    );
-    return includePurchasePrice
-      ? books
-      : books.map(stripPurchasePrice);
-  }
-  const useFallback = process.env.NODE_ENV !== "production" && fallback;
+const loadCatalog = cache(
+  async (
+    includePurchasePrice: boolean,
+    fallback: boolean,
+  ): Promise<Product[]> => {
+    if (localMode()) {
+      const books = (await readBooks(products)).filter(
+        (b) => b.isActive !== false,
+      );
+      return includePurchasePrice ? books : books.map(stripPurchasePrice);
+    }
+    const useFallback = process.env.NODE_ENV !== "production" && fallback;
 
-  if (!hasSupabaseBrowserEnv()) {
-    return useFallback ? getFallbackProducts(includePurchasePrice) : [];
-  }
-
-  try {
-    const supabase = includePurchasePrice
-      ? createSupabaseServiceClient()
-      : await createSupabaseServerClient();
-    const query = supabase.from("products");
-    const { data, error } = await (
-      includePurchasePrice
-        ? query.select("*")
-        : query.select(
-            "sku,slug,name,price,compare_at_price,category,rating,review_count,description,tag,features,is_active,is_bundle,image_url,image_urls",
-          )
-    )
-      .eq("is_active", true)
-      .order("created_at", { ascending: true });
-
-    if (error) {
+    if (!hasSupabaseBrowserEnv()) {
       return useFallback ? getFallbackProducts(includePurchasePrice) : [];
     }
 
-    return data.filter(row => row.sku.startsWith("SC-"))
-      .map((row) => mapProductRow(row, { includePurchasePrice }));
-  } catch {
-    return useFallback ? getFallbackProducts(includePurchasePrice) : [];
-  }
-});
+    try {
+      const supabase = includePurchasePrice
+        ? createSupabaseServiceClient()
+        : await createSupabaseServerClient();
+      const query = supabase.from("products");
+      const { data, error } = await (
+        includePurchasePrice
+          ? query.select("*")
+          : query.select(
+              "sku,slug,name,price,compare_at_price,category,rating,review_count,description,tag,features,is_active,is_bundle,image_url,image_urls",
+            )
+      )
+        .eq("is_active", true)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        return useFallback ? getFallbackProducts(includePurchasePrice) : [];
+      }
+
+      return data
+        .filter((row) => row.sku.startsWith("SC-"))
+        .map((row) => mapProductRow(row, { includePurchasePrice }));
+    } catch {
+      return useFallback ? getFallbackProducts(includePurchasePrice) : [];
+    }
+  },
+);
 
 export async function getAdminProducts() {
   if (localMode())

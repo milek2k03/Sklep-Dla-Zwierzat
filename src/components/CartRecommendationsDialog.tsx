@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackConversionEvent } from "@/lib/conversion-client";
 import Link from "next/link";
 import { X, Plus, ShoppingBag, ArrowRight } from "lucide-react";
 import { useBundlePrompt, useCartStore } from "@/lib/cart-store";
@@ -54,6 +55,19 @@ export function CartRecommendationsDialog() {
   }, [loaded, hasSuggestions, router]);
 
   if (!hasSuggestions) return null;
+  function addBooks(group: Product[], bundle = false) {
+    for (const book of group) {
+      cart.addItem(book, 1);
+      trackConversionEvent({
+        eventType: "add_to_cart",
+        productSlug: book.slug,
+        productName: book.name,
+        quantity: 1,
+        amount: book.price,
+        metadata: { source: bundle ? "popup_bundle" : "popup_single" },
+      });
+    }
+  }
   function close() {
     ref.current?.close();
   }
@@ -98,7 +112,7 @@ export function CartRecommendationsDialog() {
                     </b>
                     <button
                       aria-label={"Dodaj " + b.name}
-                      onClick={() => cart.addItem(b, 1)}
+                      onClick={() => addBooks([b])}
                     >
                       <Plus size={17} />
                       Dodaj
@@ -119,11 +133,7 @@ export function CartRecommendationsDialog() {
                   Oszczędzasz {formatPrice(offer.saving / 100)} przy zakupie
                   kompletu.
                 </div>
-                <button
-                  onClick={() =>
-                    offer.missing.forEach((b) => cart.addItem(b, 1))
-                  }
-                >
+                <button onClick={() => addBooks(offer.missing, true)}>
                   {selected.length ? "Uzupełnij pakiet" : "Dodaj pakiet"}
                   {offer.extra > 0
                     ? " za " + formatPrice(offer.extra / 100)

@@ -101,14 +101,11 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
             ...(attachments.length ? { attachments } : {}),
             subject: `Potwierdzenie zamówienia ${order.order_number}`,
             html: digital
-              ? "<h1>Szczypta Ciepła</h1><p>" +
+              ? '<div style="background:#fffaf4;padding:24px;color:#301e17;font:16px/1.6 Arial,sans-serif"><div style="max-width:580px;margin:auto"><div style="font:italic 28px Georgia,serif">Szczypta Ciepła.</div><h1 style="font-size:24px">Płatność potwierdzona</h1><p style="padding:16px;background:#f4eadc;border-radius:12px">' +
                 escapeHtml(receipt) +
-                "</p><p>" +
-                message +
-                "</p>" +
-                links
-                  .map((l) => renderButton("Pobierz " + l.name, l.url))
-                  .join("")
+                "</p><p>" + escapeHtml(instructions) + "</p>" +
+                links.map((l) => renderButton("Pobierz " + l.name, l.url)).join("") +
+                '<p style="border-top:1px solid #dbc6b5;padding-top:16px">Po lekturze możesz ocenić zakup w sekcji Moje e-booki. Jeśli potrzebujesz pomocy, odpowiedz na tę wiadomość.</p></div></div>'
               : renderCustomerPaidOrderHtml(order),
             text: digital
               ? [

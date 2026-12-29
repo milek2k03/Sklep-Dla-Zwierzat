@@ -1,3 +1,5 @@
+import { formatPrice } from "@/lib/format";
+import type { bundleOffers } from "@/lib/bundles";
 import Link from "next/link";
 import Image from "next/image";
 import type { Product } from "@/types/product";
@@ -6,9 +8,11 @@ import type { HomeContent } from "@/lib/home-content";
 export function Hero({
   books,
   content,
+  deal,
 }: {
   books: Product[];
   content: HomeContent;
+  deal?: ReturnType<typeof bundleOffers>[number];
 }) {
   return (
     <section
@@ -28,7 +32,9 @@ export function Hero({
             <>
               <p>{content.intro}</p>
               <a className="cta" href="#ebooki">
-                Zobacz e-booki
+                {deal
+                  ? "Zobacz pakiet za " + formatPrice(deal.price / 100)
+                  : "Zobacz e-booki"}
               </a>
             </>
           ) : (
@@ -40,7 +46,7 @@ export function Hero({
             </>
           )}
         </div>
-        <div className="tablets">
+        <div className={books.length === 3 ? "tablets trio" : "tablets"}>
           {!books.length &&
             [content.photo, content.banner].map((id, i) => (
               <div className="food-print" key={i}>
