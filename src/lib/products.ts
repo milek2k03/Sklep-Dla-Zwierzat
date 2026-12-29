@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getAdminSession } from "@/lib/supabase/admin";
 import editions from "./editions.json";
 import type { Product } from "@/types/product";
@@ -117,16 +118,24 @@ export async function getPublishedProducts(options?: {
   fallback?: boolean;
   includePurchasePrice?: boolean;
 }) {
+  const catalog = await loadCatalog(!!options?.includePurchasePrice, options?.fallback ?? true);
+  const showTests = options?.includeAdminTests &&
+    catalog.some(book => book.id.startsWith("SC-TEST-")) &&
+    (await getAdminSession()).status === "admin";
+  return showTests ? catalog : catalog.filter(book => !book.id.startsWith("SC-TEST-"));
+}
+
+// React shares this read only within one render. Checkout always reads fresh prices.
+const loadCatalog = cache(async (includePurchasePrice: boolean, fallback: boolean): Promise<Product[]> => {
   if (localMode()) {
     const books = (await readBooks(products)).filter(
       (b) => b.isActive !== false,
     );
-    return options?.includePurchasePrice
+    return includePurchasePrice
       ? books
       : books.map(stripPurchasePrice);
   }
-  const useFallback = process.env.NODE_ENV !== "production" && (options?.fallback ?? true);
-  const includePurchasePrice = options?.includePurchasePrice ?? false;
+  const useFallback = process.env.NODE_ENV !== "production" && fallback;
 
   if (!hasSupabaseBrowserEnv()) {
     return useFallback ? getFallbackProducts(includePurchasePrice) : [];
@@ -151,17 +160,12 @@ export async function getPublishedProducts(options?: {
       return useFallback ? getFallbackProducts(includePurchasePrice) : [];
     }
 
-    const showTests =
-      options?.includeAdminTests &&
-      data.some((row) => row.sku.startsWith("SC-TEST-")) &&
-      (await getAdminSession()).status === "admin";
-    return data
-      .filter((row) => row.sku.startsWith("SC-") && (showTests || !row.sku.startsWith("SC-TEST-")))
+    return data.filter(row => row.sku.startsWith("SC-"))
       .map((row) => mapProductRow(row, { includePurchasePrice }));
   } catch {
     return useFallback ? getFallbackProducts(includePurchasePrice) : [];
   }
-}
+});
 
 export async function getAdminProducts() {
   if (localMode())

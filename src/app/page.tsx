@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { Suspense } from "react";
 import { BundlePanel } from "@/components/BundlePanel";
 import { bundleOffers } from "@/lib/bundles";
 import { homeContent, type HomeContent } from "@/lib/home-content";
@@ -9,6 +11,9 @@ import { contactAddressEmail } from "@/lib/local-books";
 import { getPublishedProducts } from "@/lib/products";
 import { Hero } from "@/components/Hero";
 import { ProductCard } from "@/components/ProductCard";
+const publicHomeContent = process.env.NODE_ENV === "production"
+  ? unstable_cache(homeContent, ["storefront-home"], { revalidate: 60 })
+  : homeContent;
 export const metadata = {
   alternates: { canonical: "/" },
   openGraph: {
@@ -36,7 +41,7 @@ export default async function Home({
       .replaceAll("ł", "l");
   const [books, content] = await Promise.all([
     getPublishedProducts(),
-    homeContent(),
+    publicHomeContent(),
   ]);
   const list = books.filter(
     (b) =>
@@ -110,7 +115,7 @@ export default async function Home({
           </>
         )}
       </section>
-      <Reviews />
+      <Suspense fallback={null}><Reviews /></Suspense>
       <About content={content} hasBooks={books.length > 0} />
       <section className="wrap paper questions" id="faq">
         <h2>Najczęstsze pytania</h2>

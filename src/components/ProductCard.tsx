@@ -2,10 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Product } from "@/types/product";
 import { formatPrice } from "@/lib/format";
-export function Cover({ book }: { book: Product }) {
+export function Cover({ book, eager = false }: { book: Product; eager?: boolean }) {
   return (
     <Image
       unoptimized
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : "auto"}
       width={720}
       height={960}
       className={"cover " + (book.imageUrl ? "original" : "")}

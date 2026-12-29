@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { canBuyBook, previewBook } from "@/lib/inventory";
 import { notFound } from "next/navigation";
 import {
@@ -36,7 +37,7 @@ export default async function Book({ params }: Props) {
     <section className="wrap paper">
       <ProductViewTracker product={book} />
       <div className="spread">
-        <Cover book={book} />
+        <Cover eager book={book} />
         <article>
           <p className="edition-number" style={{ color: book.edition?.accent }}>
             {book.edition ? "Tom 0" + book.edition.volume + " · " : ""}E-book
@@ -80,7 +81,7 @@ export default async function Book({ params }: Props) {
       </div>
       <Preview pages={book.imageUrls?.slice(1) ?? []} />
       {book.edition && <p className="edition-notice">{book.edition.notice}</p>}
-      <Reviews slug={book.slug} />
+      <Suspense fallback={null}><Reviews slug={book.slug} /></Suspense>
       {all.length > 1 && (
         <>
           <h3>Pozostałe wydania</h3>
