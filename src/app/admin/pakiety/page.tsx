@@ -25,6 +25,7 @@ async function save(_: string, form: FormData) {
     to: String(form.get(key + "-to") || ""),
   });
   const result = planSchema.safeParse({
+    rankedPrices: form.has("rankedPrices"),
     releases: books
       .map((b) => ({ slug: b.slug, ...dates(b.slug) }))
       .filter((b) => b.from || b.to),

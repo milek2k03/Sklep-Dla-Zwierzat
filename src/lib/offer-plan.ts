@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canBuyBook } from "./inventory";
 import { defaultSets } from "./bundles";
 import type { Product } from "@/types/product";
 const date = z.union([z.literal(""), z.iso.date()]);
@@ -9,6 +10,7 @@ const slug = z
   .max(120);
 export const planSchema = z
   .object({
+    rankedPrices: z.boolean().optional(),
     releases: z.array(period.extend({ slug })),
     bundles: z.array(
       period.extend({
@@ -56,6 +58,21 @@ export function applyPlan(books: Product[], plan: Plan, now = new Date()) {
   const visible = books.filter(
     (b) => !plan.releases.some((r) => r.slug === b.slug && !active(r)),
   );
+  if (plan.rankedPrices) {
+    const prices = new Map(
+      visible
+        .filter(canBuyBook)
+        .sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug))
+        .map((book, index) => [book.slug, index + 1] as const),
+    );
+    return visible.map((book) => ({
+      ...book,
+      price: prices.get(book.slug) ?? book.price,
+      rankedPrice: prices.has(book.slug),
+      compareAtPrice: undefined,
+      bundle: null,
+    }));
+  }
   const deals = plan.bundles.filter(
     (b) =>
       active(b) &&

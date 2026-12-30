@@ -50,6 +50,26 @@ export function Editor({
       className="mx-auto max-w-4xl grid gap-5 p-5"
     >
       <h1 className="text-3xl font-semibold">Pakiety i premiery</h1>
+      <fieldset className="grid gap-3 rounded-xl border p-5 min-w-0">
+        <label className="flex items-center gap-3 font-semibold">
+          <input
+            type="checkbox"
+            name="rankedPrices"
+            defaultChecked={!!plan.rankedPrices}
+          />
+          Ceny od 1 zł
+        </label>
+        <p>
+          Po zapisaniu wszyscy klienci zobaczą nowe ceny. Najtańszy dostępny
+          e-book kosztuje 1 zł, kolejny 2 zł, następny 3 zł i tak dalej.
+          Kolejność zależy od cen katalogowych.
+        </p>
+        <p>
+          Minimalna płatność Stripe to 2 zł. Pakiety i kody rabatowe będą
+          wyłączone. Aby przywrócić ceny katalogowe, odznacz opcję i zapisz
+          zmiany.
+        </p>
+      </fieldset>
       <p>
         Daty obowiązują według czasu polskiego. Puste pole oznacza brak
         ograniczenia. Pakiet pojawi się, gdy wszystkie wybrane tomy będą w

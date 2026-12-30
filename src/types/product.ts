@@ -16,6 +16,7 @@ export type Product = {
   slug: string;
   name: string;
   price: number;
+  rankedPrice?: boolean;
   purchasePrice?: number;
   compareAtPrice?: number;
   category: ProductCategory;

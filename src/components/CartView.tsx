@@ -141,6 +141,16 @@ export function CartView({
             offers.map((o) => <BundlePanel key={o.books[0].slug} offer={o} />)}
           {selected.some((b) => !canBuyBook(b) && !previewBook(b)) ? (
             <p>Usuń niedostępne pozycje, aby kontynuować.</p>
+          ) : !dryRun && Math.round(total * 100) < 200 ? (
+            <div className="box" role="status">
+              <p>
+                Minimalna płatność to 2 zł. Dodaj jeszcze jeden e-book, aby
+                przejść do płatności.
+              </p>
+              <Link className="cta" href="/#ebooki">
+                Wybierz drugi e-book
+              </Link>
+            </div>
           ) : checkout ? (
             dryRun && checked === selection ? (
               <div role="status" className="box">
@@ -183,20 +193,22 @@ export function CartView({
                 {savings > 0 && (
                   <p>Rabatu za pakiet nie łączymy z kodami rabatowymi.</p>
                 )}
-                {!dryRun && !savings && (
-                  <details>
-                    <summary>Mam kod rabatowy</summary>
-                    <label>
-                      Kod rabatowy
-                      <input
-                        autoCapitalize="characters"
-                        autoComplete="off"
-                        name="discountCode"
-                        maxLength={40}
-                      />
-                    </label>
-                  </details>
-                )}
+                {!dryRun &&
+                  !savings &&
+                  !selected.some((b) => b.rankedPrice) && (
+                    <details>
+                      <summary>Mam kod rabatowy</summary>
+                      <label>
+                        Kod rabatowy
+                        <input
+                          autoCapitalize="characters"
+                          autoComplete="off"
+                          name="discountCode"
+                          maxLength={40}
+                        />
+                      </label>
+                    </details>
+                  )}
                 <p>
                   Na każdej stronie PDF umieścimy adres e-mail podany przy
                   zakupie. Kod dostępu jest potrzebny tylko do pobierania przez

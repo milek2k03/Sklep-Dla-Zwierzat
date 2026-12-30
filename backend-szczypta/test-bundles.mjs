@@ -53,7 +53,40 @@ assert.equal(order(1, 2, 0).total, 69.9);
 assert.equal(order(0, 1, 2, 3).total, 87.9);
 assert.equal(order(0, 1, 3).discountTotal, 0);
 assert.throws(() => order(0, 0, 1, 2));
-const { planSchema, applyPlan } = modules["./offer-plan"];
+const { planSchema, applyPlan, initialPlan } = modules["./offer-plan"];
+const rankedPlan = planSchema.parse({ ...initialPlan, rankedPrices: true });
+const ranked = applyPlan(
+  [...books.slice(0, 3), { ...books[3], hasPdf: false }],
+  rankedPlan,
+);
+assert.deepEqual(
+  ranked.map((b) => b.price),
+  [2, 3, 1, 18],
+);
+assert.equal(modules["./bundles"].bundleOffers(ranked, ranked).length, 0);
+const rankedOrder = modules["./order-server"].buildVerifiedOrder(
+  {
+    email: "test@example.org",
+    fullName: "Test Test",
+    items: ranked
+      .slice(0, 3)
+      .map((b) => ({ slug: b.slug, quantity: 1, price: 99 })),
+  },
+  "TEST",
+  ranked,
+);
+assert.equal(rankedOrder.total, 6);
+assert.deepEqual(
+  applyPlan(books, initialPlan).map((b) => b.price),
+  [29.9, 34.9, 24.9, 18],
+);
+assert.deepEqual(
+  applyPlan(books, rankedPlan).map((b) => b.price),
+  [3, 4, 2, 1],
+);
+console.log(
+  "PASS: ranked prices, unavailable books, cart total and restored catalog",
+);
 const seasonal = {
   title: "Wiosna",
   price: 3900,

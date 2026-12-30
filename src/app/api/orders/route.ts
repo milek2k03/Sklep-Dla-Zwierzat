@@ -191,6 +191,11 @@ export async function POST(request: NextRequest) {
       includePurchasePrice: true,
     });
     const discountCode = normalizeDiscountCode(parsedPayload.data.discountCode);
+    if (discountCode && productCatalog.some((b) => b.rankedPrice))
+      return NextResponse.json(
+        { message: "Przy cenach od 1 zł kody rabatowe są wyłączone." },
+        { status: 422 },
+      );
     const { data: discount, error: discountError } = discountCode
       ? await supabase
           .from("discount_codes")
@@ -222,6 +227,14 @@ export async function POST(request: NextRequest) {
             "Cena w koszyku się zmieniła. Odśwież stronę i sprawdź kwotę.",
         },
         { status: 409 },
+      );
+    if (Math.round(order.total * 100) < 200)
+      return NextResponse.json(
+        {
+          message:
+            "Minimalna płatność to 2 zł. Dodaj drugi e-book lub usuń kod rabatowy.",
+        },
+        { status: 422 },
       );
     if (discountCode && (!order.discountTotal || !order.discountCode)) {
       return NextResponse.json(
