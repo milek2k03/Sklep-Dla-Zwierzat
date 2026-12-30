@@ -30,7 +30,7 @@ export default async function Layout({
   return (
     <html lang="pl" data-scroll-behavior="smooth">
       <head>
-        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+        {!!process.env.NEXT_PUBLIC_SUPABASE_URL && (
           <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
         )}
       </head>

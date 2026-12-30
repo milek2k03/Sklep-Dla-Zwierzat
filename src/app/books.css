@@ -153,7 +153,12 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   width: 28.5%;
   left: 40.7%;
   top: 11.5%;
-  padding: 1.05%;
+  transform: rotate(-5deg);
+}
+.tablet-frame,
+.tablets .food-print {
+  display: block;
+  padding: 3.68%;
   background: #191511;
   border-radius: 6% / 4.5%;
   box-shadow:
@@ -161,7 +166,6 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
     0 2px 1px #cfb797,
     0 11px 9px -5px #311b0d99,
     0 20px 30px #4c280e52;
-  transform: rotate(-5deg);
   transition: scale 0.3s;
 }
 .tablets > :nth-child(2) {
@@ -185,7 +189,7 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   width: 34%;
   transform: rotate(4deg);
 }
-.tablets a:hover {
+.tablets:not(.trio) a:hover .tablet-frame {
   scale: 1.02;
 }
 .cover {
@@ -456,7 +460,6 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   .tablets > *,
   .tablets > :nth-child(2) {
     width: 47%;
-    padding: 1.8%;
     left: 4%;
     top: 7%;
   }
@@ -1094,7 +1097,6 @@ dialog.bundle-popup {
   width: 23%;
   top: 19%;
   left: 40%;
-  padding: 0.83%;
   transform: rotate(-9deg);
 }
 .tablets.trio > a:nth-child(2) {
@@ -1108,15 +1110,36 @@ dialog.bundle-popup {
   top: 22%;
   transform: rotate(9deg);
 }
-.tablets.trio > a:is(:hover, :focus-visible) {
-  z-index: 2;
-}
-@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .tablets.trio > a {
-    transition: scale 0.22s;
+/* Keep link hit areas stable while the tablet frames move. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .trio .tablet-frame {
+    pointer-events: none;
+    transition:
+      transform 530ms cubic-bezier(0.22, 0.75, 0.22, 1),
+      filter 420ms ease;
   }
-  .tablets.trio > a:is(:hover, :focus-visible) {
-    scale: 1.07;
+  .trio:has(> a:is(:hover, :focus-visible))
+    > a:not(:hover, :focus-visible)
+    .tablet-frame {
+    transform: translate(var(--retreat, 0%), 5%) scale(0.89);
+    filter: brightness(0.84) saturate(0.8);
+  }
+  .trio > a:first-child {
+    --retreat: -4%;
+    --straighten: 6deg;
+  }
+  .trio > a:last-child {
+    --retreat: 4%;
+    --straighten: -6deg;
+  }
+  .trio:has(> a:first-child:is(:hover, :focus-visible)) > a:nth-child(2) {
+    --retreat: 25%;
+  }
+  .trio:has(> a:last-child:is(:hover, :focus-visible)) > a:nth-child(2) {
+    --retreat: -21%;
+  }
+  .trio > a:is(:hover, :focus-visible) .tablet-frame {
+    transform: rotate(var(--straighten, 0deg)) scale(1.035);
   }
 }
 @supports (animation-timeline: view()) {
@@ -1204,7 +1227,6 @@ dialog.reader {
     left: 1%;
     top: 12%;
     width: 35%;
-    padding: 1.25%;
   }
   .tablets.trio > a:nth-child(2) {
     left: 32.5%;

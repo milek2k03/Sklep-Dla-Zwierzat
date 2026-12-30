@@ -62,7 +62,9 @@ export function Hero({
             ))}
           {books.map((b) => (
             <Link aria-label={b.name} href={"/produkt/" + b.slug} key={b.slug}>
-              <Cover eager book={b} />
+              <span className="tablet-frame">
+                <Cover eager book={b} />
+              </span>
             </Link>
           ))}
         </div>
