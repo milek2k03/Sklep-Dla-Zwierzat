@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (
+    (process.env.VERCEL_ENV === "production" && !event.livemode) ||
     event.data.object.object !== "checkout.session" ||
     event.data.object.metadata?.store !== "szczypta-ciepla"
   ) {

@@ -295,7 +295,19 @@ console.log(
 // Verify the signed webhook through PDF generation with no external requests.
 const Stripe = require("stripe");
 const stripe = new Stripe("sk_test_mock");
+const previousEnv = process.env.VERCEL_ENV;
+load("src/lib/stripe/env.ts");
+process.env.VERCEL_ENV = "production";
 process.env.STRIPE_SECRET_KEY = "sk_test_mock";
+assert.equal(mocks.hasStripeCheckoutEnv(), false);
+assert.throws(() => mocks.getStripeSecretKey());
+process.env.STRIPE_SECRET_KEY = "rk_live_mock";
+assert.equal(mocks.hasStripeCheckoutEnv(), true);
+process.env.VERCEL_ENV = "preview";
+assert.equal(mocks.hasStripeCheckoutEnv(), false);
+process.env.STRIPE_SECRET_KEY = "sk_test_mock";
+assert.equal(mocks.hasStripeCheckoutEnv(), true);
+process.env.VERCEL_ENV = "production";
 process.env.STRIPE_WEBHOOK_SECRET = randomUUID();
 load("src/app/api/stripe/webhook/route.ts");
 Object.assign(mocks, {
@@ -342,9 +354,11 @@ async function notify(
   amount,
   payment_status = "paid",
   store = "szczypta-ciepla",
+  livemode = true,
 ) {
   const payload = JSON.stringify({
     type: "checkout.session.completed",
+    livemode,
     data: {
       object: {
         object: "checkout.session",
@@ -369,6 +383,8 @@ async function notify(
     }),
   );
 }
+await notify(200, "paid", "szczypta-ciepla", false);
+assert.equal(order.status, "new");
 await notify(200, "unpaid");
 await notify(200, "paid", "demo");
 await assert.rejects(notify(300), /does not match/);
@@ -376,6 +392,8 @@ assert.equal(messages.length, 0);
 await notify(200);
 await notify(200);
 assert.equal(order.status, "paid");
+if (previousEnv === undefined) delete process.env.VERCEL_ENV;
+else process.env.VERCEL_ENV = previousEnv;
 assert.equal(messages.length, 2);
 assert.equal(
   messages.filter(

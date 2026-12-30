@@ -131,6 +131,7 @@ export async function getPublishedProducts(options?: {
     return [];
   }
   const showTests =
+    process.env.NODE_ENV === "development" &&
     options?.includeAdminTests &&
     catalog.some((book) => book.id.startsWith("SC-TEST-")) &&
     (await getAdminSession()).status === "admin";

@@ -7,14 +7,20 @@ export function getStripeEnv() {
 }
 
 export function hasStripeCheckoutEnv() {
-  return Boolean(getStripeEnv().secretKey);
+  const { secretKey } = getStripeEnv();
+  if (!secretKey) return false;
+  const live = /^(sk|rk)_live_/.test(secretKey);
+  if (process.env.VERCEL_ENV === "production") return live;
+  if (process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development")
+    return /^(sk|rk)_test_/.test(secretKey);
+  return true;
 }
 
 export function getStripeSecretKey() {
   const { secretKey } = getStripeEnv();
 
-  if (!secretKey) {
-    throw new Error("Brak STRIPE_SECRET_KEY w konfiguracji.");
+  if (!secretKey || !hasStripeCheckoutEnv()) {
+    throw new Error("Brak klucza Stripe właściwego dla tego środowiska.");
   }
 
   return secretKey;
