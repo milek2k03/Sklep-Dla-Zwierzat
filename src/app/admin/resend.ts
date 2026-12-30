@@ -32,25 +32,28 @@ export async function resendBook(id: string) {
   )
     return "Odczekaj minutę przed kolejną próbą";
   const now = new Date().toISOString();
-  const result = await sendPaidOrderEmails({
-    ...order,
-    customer_email_sent_at: null,
-    admin_email_sent_at: now,
-  });
+  const result = await sendPaidOrderEmails(
+    {
+      ...order,
+      customer_email_sent_at: null,
+      admin_email_sent_at: now,
+    },
+    order.customer_email_sent_at
+      ? "repeat-" + Date.parse(order.customer_email_sent_at)
+      : "purchase",
+  );
   if (!result.customerEmailSent) return "Wysyłka nie powiodła się";
   const saved = await db
     .from("orders")
     .update({ customer_email_sent_at: now })
     .eq("id", id);
-  const logged = await db
-    .from("order_events")
-    .insert({
-      order_id: id,
-      event_type: "email_sent",
-      actor_type: "admin",
-      message: "Ponowna wysyłka e-booka.",
-      metadata: { customer_email_sent_at: now },
-    });
+  const logged = await db.from("order_events").insert({
+    order_id: id,
+    event_type: "email_sent",
+    actor_type: "admin",
+    message: "Ponowna wysyłka e-booka.",
+    metadata: { customer_email_sent_at: now },
+  });
   revalidatePath("/admin");
   if (logged.error) return "Wysłano, zapis historii nie powiódł się";
   return saved.error

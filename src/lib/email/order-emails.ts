@@ -1,4 +1,5 @@
-import { downloadLinks, pdfAttachments } from "@/lib/downloads";
+import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { downloadLinks, pdfAttachment, paid } from "@/lib/downloads";
 import { getDeliveryOption } from "@/lib/delivery";
 import { storeBrandName } from "@/lib/brand";
 import {
@@ -45,7 +46,105 @@ const returnCaseStatusLabels: Record<ReturnCaseEmail["status"], string> = {
   closed: "Zamknięte",
 };
 
-export async function sendPaidOrderEmails(order: PaidOrder) {
+async function sendBooks(order: PaidOrder, from: string, batch: string) {
+  const db = createSupabaseServiceClient();
+  const { data, error } = await db
+    .from("order_events")
+    .select("metadata")
+    .eq("order_id", order.id)
+    .eq("event_type", "email_sent");
+  if (error || !data) throw Error("Cannot read delivery history");
+  const accepted = new Set(
+    data.map(({ metadata }) =>
+      metadata && typeof metadata === "object" && !Array.isArray(metadata)
+        ? metadata.delivery_key
+        : null,
+    ),
+  );
+  const resend = getResendClient();
+  let complete = true;
+  // Build and send one PDF at a time to keep memory bounded.
+  for (const item of order.order_items) {
+    const key = ["ebook", order.id, item.id, batch].join("/");
+    if (accepted.has(key)) continue;
+    try {
+      const file = await pdfAttachment(item, order.customer_email);
+      const link = file
+        ? null
+        : (await downloadLinks({ ...order, order_items: [item] }))[0];
+      if (!file && !link) throw Error("Missing file");
+      const title = item.product_name;
+      const receipt =
+        "Zamówienie " +
+        order.order_number +
+        " · Razem " +
+        formatPrice(Number(order.total));
+      const instructions =
+        (file
+          ? "Twój e-book znajdziesz w załączniku PDF."
+          : "Plik jest za duży na załącznik. Otwórz link i poproś o kod na adres użyty przy zakupie. Kod jest ważny 10 minut.") +
+        (order.order_items.length > 1
+          ? " Każdy tytuł z tego zamówienia wysyłamy w osobnej wiadomości."
+          : "") +
+        " Na każdej stronie widnieje Twój adres e-mail. Zachowaj plik do własnego użytku.";
+      const footer =
+        "W sekcji Moje e-booki możesz ponownie pobrać plik i ocenić zakup. Jeśli potrzebujesz pomocy, odpowiedz na tę wiadomość.";
+      const result = await resend.emails.send(
+        {
+          from,
+          to: order.customer_email,
+          replyTo: storeContactEmail,
+          subject: "Twój e-book „" + title + "” · " + order.order_number,
+          ...(file ? { attachments: [file] } : {}),
+          html:
+            '<div style="background:#fffaf4;padding:24px;color:#301e17;font:16px/1.6 Arial,sans-serif"><div style="max-width:580px;margin:auto"><div style="font:italic 28px Georgia,serif">Szczypta Ciepła.</div><h1 style="font-size:24px">' +
+            escapeHtml(title) +
+            '</h1><p style="padding:16px;background:#f4eadc;border-radius:12px">' +
+            escapeHtml(receipt) +
+            "</p><p>" +
+            escapeHtml(instructions) +
+            "</p>" +
+            (link ? renderButton("Pobierz " + title, link.url) : "") +
+            '<p style="border-top:1px solid #dbc6b5;padding-top:16px">' +
+            footer +
+            "</p></div></div>",
+          text: [title, receipt, instructions, link?.url, footer]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+        { idempotencyKey: key },
+      );
+      requireAcceptedEmail(result);
+      const saved = await db.from("order_events").insert({
+        order_id: order.id,
+        event_type: "email_sent",
+        actor_type: batch === "purchase" ? "system" : "admin",
+        message:
+          "Przekazano do wysyłki „" +
+          title +
+          "” (" +
+          (file ? "PDF" : "link") +
+          ").",
+        metadata: {
+          delivery_key: key,
+          resend_id: result.data!.id,
+          order_item_id: item.id,
+        },
+      });
+      if (saved.error) throw Error("Cannot record delivery");
+      accepted.add(key);
+    } catch {
+      complete = false;
+      console.error("Ebook delivery failed", order.id, item.id);
+    }
+  }
+  return complete;
+}
+
+export async function sendPaidOrderEmails(
+  order: PaidOrder,
+  batch = "purchase",
+) {
   if (!hasEmailEnv()) {
     return {
       customerEmailSent: false,
@@ -64,16 +163,7 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
 
   const resend = getResendClient();
   const digital = order.delivery_method === "pdf";
-  const deliver = digital && !order.customer_email_sent_at;
-  const attachments = deliver
-    ? await pdfAttachments(order).catch(() => {
-        console.error("Could not prepare PDF attachments", order.id);
-        return [];
-      })
-    : [];
-  const links =
-    deliver && !attachments.length ? await downloadLinks(order) : [];
-  if (deliver && !attachments.length && !links.length)
+  if (digital && (!paid(order) || !order.order_items.length))
     throw Error("Missing downloads");
   const receipt =
     "Zamówienie " +
@@ -82,52 +172,36 @@ export async function sendPaidOrderEmails(order: PaidOrder) {
     formatPrice(Number(order.total)) +
     " · " +
     order.order_items.map((i) => i.product_name).join(", ");
-  const instructions = attachments.length
-    ? "Dziękujemy za zakup! " +
-      (attachments.length === 1
-        ? "Twój e-book znajdziesz w załączniku PDF."
-        : "Twoje e-booki znajdziesz w załącznikach PDF.") +
-      " Każda strona zawiera Twój adres e-mail. Zachowaj pliki do własnego użytku. Smacznego!"
-    : "Dziękujemy za zakup! Aby pobrać PDF, otwórz link i poproś o kod na adres e-mail użyty przy zakupie. Kod jest ważny 10 minut. Każda strona zawiera Twój adres e-mail.";
-  const message=instructions+" Po lekturze możesz ocenić e-book w sekcji Moje e-booki. Wybierz tytuł, potwierdź dostęp i kliknij „Oceń e-book”."
   const [customer, admin] = await Promise.allSettled([
     order.customer_email_sent_at
       ? Promise.resolve(false)
-      : resend.emails
-          .send({
-            from: storeFromEmail,
-            to: order.customer_email,
-            replyTo: storeContactEmail,
-            ...(attachments.length ? { attachments } : {}),
-            subject: `Potwierdzenie zamówienia ${order.order_number}`,
-            html: digital
-              ? '<div style="background:#fffaf4;padding:24px;color:#301e17;font:16px/1.6 Arial,sans-serif"><div style="max-width:580px;margin:auto"><div style="font:italic 28px Georgia,serif">Szczypta Ciepła.</div><h1 style="font-size:24px">Płatność potwierdzona</h1><p style="padding:16px;background:#f4eadc;border-radius:12px">' +
-                escapeHtml(receipt) +
-                "</p><p>" + escapeHtml(instructions) + "</p>" +
-                links.map((l) => renderButton("Pobierz " + l.name, l.url)).join("") +
-                '<p style="border-top:1px solid #dbc6b5;padding-top:16px">Po lekturze możesz ocenić zakup w sekcji Moje e-booki. Jeśli potrzebujesz pomocy, odpowiedz na tę wiadomość.</p></div></div>'
-              : renderCustomerPaidOrderHtml(order),
-            text: digital
-              ? [
-                  receipt,
-                  message,
-                  ...links.map((l) => l.name + " " + l.url),
-                ].join("\n")
-              : renderCustomerPaidOrderText(order),
-          })
-          .then(requireAcceptedEmail),
+      : digital
+        ? sendBooks(order, storeFromEmail, batch)
+        : resend.emails
+            .send({
+              from: storeFromEmail,
+              to: order.customer_email,
+              replyTo: storeContactEmail,
+              subject: "Potwierdzenie zamówienia " + order.order_number,
+              html: renderCustomerPaidOrderHtml(order),
+              text: renderCustomerPaidOrderText(order),
+            })
+            .then(requireAcceptedEmail),
     order.admin_email_sent_at
       ? Promise.resolve(false)
       : resend.emails
-          .send({
-            from: storeFromEmail,
-            to: salesNotificationEmail,
-            subject: `Nowe opłacone zamówienie ${order.order_number}`,
-            html: digital
-              ? escapeHtml(receipt)
-              : renderAdminPaidOrderHtml(order),
-            text: digital ? receipt : renderAdminPaidOrderText(order),
-          })
+          .send(
+            {
+              from: storeFromEmail,
+              to: salesNotificationEmail,
+              subject: `Nowe opłacone zamówienie ${order.order_number}`,
+              html: digital
+                ? escapeHtml(receipt)
+                : renderAdminPaidOrderHtml(order),
+              text: digital ? receipt : renderAdminPaidOrderText(order),
+            },
+            { idempotencyKey: "admin-paid/" + order.id },
+          )
           .then(requireAcceptedEmail),
   ]);
 

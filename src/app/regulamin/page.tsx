@@ -56,7 +56,7 @@ export default async function TermsPage() {
     {
       title: "5. Dostęp do plików",
       content: [
-        "Po potwierdzeniu płatności wysyłamy e-booki jako załączniki PDF na adres podany przy zakupie. Jeśli pliki są za duże lub załączenie ich nie jest możliwe, wysyłamy linki do pobrania. Pliki można też pobrać na stronie potwierdzenia i w sekcji Moje e-booki. Pobranie przez stronę wymaga kodu e-mail ważnego 10 minut. Możesz zapamiętać przeglądarkę na 30 dni. Każda strona PDF zawiera adres e-mail kupującego.",
+        "Po potwierdzeniu płatności wysyłamy każdy e-book w osobnej wiadomości z załącznikiem PDF na adres podany przy zakupie. Jeśli pliki są za duże lub załączenie ich nie jest możliwe, wysyłamy linki do pobrania. Pliki można też pobrać na stronie potwierdzenia i w sekcji Moje e-booki. Pobranie przez stronę wymaga kodu e-mail ważnego 10 minut. Możesz zapamiętać przeglądarkę na 30 dni. Każda strona PDF zawiera adres e-mail kupującego.",
         "Do korzystania z e-booka potrzebujesz czytnika PDF.",
       ],
     },

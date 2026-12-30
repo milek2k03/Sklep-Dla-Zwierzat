@@ -110,8 +110,9 @@ export default async function Book({ params }: Props) {
             </details>
           )}
           <p>
-            Po opłaceniu zamówienia otrzymasz PDF w załączniku e-mail. Przy
-            większych plikach wyślemy bezpieczny link do pobrania.
+            Po opłaceniu zamówienia każdy tom otrzymasz w osobnym mailu z
+            załącznikiem PDF. Jeśli plik będzie za duży, wyślemy link do
+            pobrania.
           </p>
         </article>
       </div>

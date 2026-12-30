@@ -17,7 +17,7 @@ export const defaults = {
   photo: "/images/52c6.webp",
   banner: "/images/2bd3.webp",
   background: "/images/5cef.webp",
-  faq: "Jak dostanę e-book? | Po potwierdzeniu płatności wyślemy PDF na adres podany przy zakupie. Przy większych plikach otrzymasz link do pobrania.\nCzy potrzebuję konta? | Nie. W sekcji Moje e-booki podaj numer zamówienia i adres e-mail. Przy pobieraniu wpisz kod z wiadomości.\nCo zrobić, jeśli wiadomość nie dotarła? | Sprawdź spam i zakładkę Powiadomienia. Jeśli wiadomości nadal nie ma, napisz do nas i podaj numer zamówienia.",
+  faq: "Jak dostanę e-book? | Po potwierdzeniu płatności wyślemy każdy e-book w osobnym mailu z załącznikiem PDF. Jeśli plik będzie za duży, otrzymasz link do pobrania.\nCzy potrzebuję konta? | Nie. W sekcji Moje e-booki podaj numer zamówienia i adres e-mail. Przy pobieraniu wpisz kod z wiadomości.\nCo zrobić, jeśli wiadomość nie dotarła? | Sprawdź spam i zakładkę Powiadomienia. Jeśli wiadomości nadal nie ma, napisz do nas i podaj numer zamówienia.",
 };
 export type HomeContent = typeof defaults;
 const picture = z

@@ -35,7 +35,7 @@ export function matches(a: string, b: string) {
     y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
-function paid(order: Purchase) {
+export function paid(order: Purchase) {
   return (
     order.delivery_method === "pdf" &&
     order.status === "paid" &&
@@ -90,28 +90,20 @@ export async function personalizedPdf(
   return bytes.byteLength <= limit ? bytes : null;
 }
 
-export async function pdfAttachments(order: Purchase) {
-  if (!paid(order) || order.customer_email_sent_at) return [];
-  // Leave room for Base64 and MIME. Never deliver a partial set of books.
-  let remaining = 17_000_000;
-  const files = [];
-  for (const item of order.order_items) {
-    const pdf = await personalizedPdf(
-      item.product_slug,
-      order.customer_email,
-      remaining,
-    );
-    if (!pdf) return [];
-    remaining -= pdf.byteLength;
-    files.push({
-      filename: item.product_slug + ".pdf",
-      content: Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength).toString(
-        "base64",
-      ),
-      contentType: "application/pdf",
-    });
-  }
-  return files;
+// Allow for Base64 and MIME overhead separately for each message.
+export async function pdfAttachment(
+  item: Purchase["order_items"][number],
+  email: string,
+) {
+  const pdf = await personalizedPdf(item.product_slug, email, 17_000_000);
+  if (!pdf) return null;
+  return {
+    filename: item.product_slug + ".pdf",
+    content: Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength).toString(
+      "base64",
+    ),
+    contentType: "application/pdf",
+  };
 }
 export async function purchase(token: string) {
   if (
@@ -131,7 +123,8 @@ export async function purchase(token: string) {
   if (!item || !/^[a-z0-9-]+$/.test(item.product_slug)) return null;
   return {
     email: order.customer_email,
-    itemId:item.id,slug: item.product_slug,
+    itemId: item.id,
+    slug: item.product_slug,
     name: item.product_name,
     owner: sign("owner", order.customer_email),
   };

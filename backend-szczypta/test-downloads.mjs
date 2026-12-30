@@ -26,8 +26,23 @@ const original = await PDFDocument.create();
 original.addPage();
 original.addPage();
 const bytes = await original.save();
+const history = [];
 const db = {
-  from() {
+  from(table) {
+    if (table === "order_events")
+      return {
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        data: history,
+        insert(event) {
+          history.push(event);
+          return { error: null };
+        },
+      };
     return this;
   },
   select() {
@@ -193,16 +208,78 @@ order.order_items.push({
   id: randomUUID(),
   product_slug: "other",
 });
-assert.equal((await mocks.pdfAttachments(order)).length, 2);
-messages.length = 0;
 const regular = db.storage.from;
+const customers = () => messages.filter((m) => m.to === order.customer_email);
+history.length = messages.length = 0;
+assert((await mocks.sendPaidOrderEmails(order)).customerEmailSent);
+assert.deepEqual(
+  customers().map((m) => m.attachments[0].filename),
+  ["test.pdf", "other.pdf"],
+);
+assert(customers().every((m) => m.attachments.length === 1));
+assert.equal(messages.length, 3);
+order.order_items.push({
+  ...order.order_items[0],
+  id: randomUUID(),
+  product_slug: "third",
+  product_name: "Trzeci",
+});
+history.length = messages.length = 0;
+const normalClient = mocks.getResendClient;
+let fail = true;
+const keys = [];
+mocks.getResendClient = () => ({
+  emails: {
+    send: async (m, opts) => {
+      if (m.to === order.customer_email) {
+        keys.push(opts.idempotencyKey);
+        if (fail && m.attachments[0].filename === "other.pdf")
+          return { data: null, error: "rejected" };
+      }
+      return normalClient().emails.send(m);
+    },
+  },
+});
+assert.equal((await mocks.sendPaidOrderEmails(order)).customerEmailSent, false);
+assert.equal(customers().length, 2);
+fail = false;
+assert(
+  (await mocks.sendPaidOrderEmails({ ...order, admin_email_sent_at: "sent" }))
+    .customerEmailSent,
+);
+assert.equal(keys[1], keys[3]);
+assert.equal(new Set(keys).size, 3);
+assert.deepEqual(
+  customers().map((m) => m.attachments[0].filename),
+  ["test.pdf", "third.pdf", "other.pdf"],
+);
+assert(
+  (await mocks.sendPaidOrderEmails({ ...order, admin_email_sent_at: "sent" }))
+    .customerEmailSent,
+);
+assert.equal(customers().length, 3);
+assert(
+  (
+    await mocks.sendPaidOrderEmails(
+      { ...order, admin_email_sent_at: "sent" },
+      "repeat-1",
+    )
+  ).customerEmailSent,
+);
+assert.equal(customers().length, 6);
+mocks.getResendClient = normalClient;
+messages.length = 0;
+order.order_items.pop();
 db.storage.from = () => ({
   download: async (file) =>
-    file === "other.pdf" ? { data: { size: 17000000 } } : regular().download(),
+    file === "other.pdf" ? { data: { size: 17000001 } } : regular().download(),
 });
-await mocks.sendPaidOrderEmails(order);
-assert(!messages[0].attachments);
-assert.equal(messages[0].text.match(/\/pobierz\//g).length, 2);
+await mocks.sendPaidOrderEmails(order, "oversize");
+assert.equal(customers().length, 2);
+assert.equal(customers()[0].attachments.length, 1);
+assert(!customers()[1].attachments);
+assert.equal(customers()[1].text.match(/\/pobierz\//g).length, 1);
+history.length = 0;
 order.customer_email_sent_at = "2026-01-02";
 messages.length = 0;
 await mocks.sendPaidOrderEmails(order);
@@ -212,7 +289,7 @@ order.customer_email_sent_at = null;
 order.refund_total = 2;
 await assert.rejects(mocks.sendPaidOrderEmails(order), /Missing downloads/);
 console.log(
-  "PASS: watermarked customer attachments, multi-book fallback, admin isolation, retries and refunds",
+  "PASS: one email per book, partial retry, manual resend, oversized fallback, admin isolation, retries and refunds",
 );
 
 // Verify the signed webhook through PDF generation with no external requests.

@@ -132,8 +132,9 @@ export function CartView({
               </strong>
             </div>
             <p>
-              Po płatności wyślemy e-mail z plikiem PDF lub linkami do pobrania
-              większych plików.
+              Po płatności każdy e-book otrzymasz w osobnym mailu jako załącznik
+              PDF. Jeśli pojedynczy plik będzie za duży, wyślemy link do jego
+              pobrania.
             </p>
           </div>
           {!checkout &&
