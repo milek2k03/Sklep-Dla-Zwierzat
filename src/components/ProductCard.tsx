@@ -1,3 +1,5 @@
+import { Buy } from "./Buy";
+import { canBuyBook } from "@/lib/inventory";
 import Link from "next/link";
 import Image from "next/image";
 import type { Product } from "@/types/product";
@@ -23,7 +25,8 @@ export function Cover({ book, eager = false }: { book: Product; eager?: boolean 
 }
 export function ProductCard({ book }: { book: Product }) {
   return (
-    <Link className="volume" href={"/produkt/" + book.slug}>
+    <article className="volume">
+      <Link className="volume-link" href={"/produkt/" + book.slug} aria-label={"Zobacz e-book „" + book.name + "”"} />
       <Cover book={book} />
       {book.tag && <span className="book-tag">{book.tag}</span>}
       {book.edition && (
@@ -57,9 +60,11 @@ export function ProductCard({ book }: { book: Product }) {
             ? "Cena do ustalenia"
             : "W przygotowaniu"}
       </strong>
-      <span className="cta">
-        {book.isBundle ? "Zobacz zestaw" : "Zobacz e-book"}
-      </span>
-    </Link>
+      {canBuyBook(book) ? (
+        <Buy book={book} card />
+      ) : (
+        <span className="cta">Zobacz e-book</span>
+      )}
+    </article>
   );
 }

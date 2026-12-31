@@ -6,13 +6,15 @@ import type { Product } from "@/types/product";
 export function Buy({
   book,
   compact = false,
+  card = false,
 }: {
   book: Product;
   compact?: boolean;
+  card?: boolean;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (compact || !button.current || !("IntersectionObserver" in window))
+    if (card || compact || !button.current || !("IntersectionObserver" in window))
       return;
     const bar = document.querySelector<HTMLElement>(".mobile-order");
     if (!bar) return;
@@ -24,11 +26,12 @@ export function Buy({
     );
     observer.observe(button.current);
     return () => observer.disconnect();
-  }, [compact]);
+  }, [card, compact]);
   const cart = useCartStore();
   const added = cart.items.some((i) => i.product.slug === book.slug);
   return (
     <button
+      type="button"
       ref={button}
       className="cta"
       onClick={() => {

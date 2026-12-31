@@ -136,7 +136,7 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   cursor: pointer;
 }
 .cta:hover,
-.volume:hover .cta {
+.volume:hover span.cta {
   background: #71301e;
   transform: translateY(-2px);
   color: white;
@@ -233,6 +233,20 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   text-align: center;
   transition: border-color 0.2s;
 }
+.volume {
+  isolation: isolate;
+}
+.volume-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+.volume button.cta {
+  position: relative;
+  z-index: 2;
+  padding-inline: 0.5em;
+}
 .volume:hover {
   border-color: var(--rust);
 }
@@ -259,7 +273,8 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
   color: inherit;
   border-color: currentColor;
 }
-.volume:nth-child(even):hover .cta {
+.volume:nth-child(even) .cta:hover,
+.volume:nth-child(even):hover span.cta {
   background: var(--olive);
   color: white;
 }
