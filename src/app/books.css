@@ -1289,3 +1289,45 @@ dialog.reader {
   font-size: clamp(16px, 1.8vw, 25px);
   padding-inline: clamp(16px, 2.4vw, 36px);
 }
+
+.minimum-note {
+  display: block;
+  margin-bottom: 0.8rem;
+  font-size: 15px;
+  color: var(--olive);
+}
+.rec-foot a.rec-cart {
+  background: white;
+  color: inherit;
+}
+.rec-heading p { font-size: 16px; }
+.basket .cart-summary {
+  padding: clamp(14px, 2vw, 24px);
+  gap: 12px;
+}
+.basket .cart-summary p,
+.basket .checkout-fields p,
+.basket .marketing-option {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.basket.checkout-page { padding-top: 24px; }
+.checkout-page h1 { font-size: clamp(38px, 5vw, 60px); margin-bottom: 20px; }
+.checkout-page .checkout-fields { gap: 14px; }
+.checkout-page .checkout-fields label { font-size: 16px; line-height: 1.5; }
+.checkout-page .checkout-fields input { scroll-margin-top: 110px; }
+@media (min-width: 700px) {
+  .checkout-page .checkout-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .checkout-fields > * { grid-column: 1/-1; }
+  .checkout-fields > label:has(input[name="fullName"], input[name="email"]) { grid-column: auto; }
+}
+@media (max-width: 760px) {
+  .rec-foot { display: grid; grid-template-columns: 1fr auto; }
+  .rec-foot .rec-checkout, .rec-foot > :only-child { grid-column: 1/-1; }
+  .rec-foot .rec-checkout { order: -2; }
+  .rec-foot > a.rec-cart { order: 0; }
+  .rec-foot > :is(button,a) { font-size: 15px; padding: 10px 8px; }
+  .rec-heading { padding-block: 12px; }
+  .rec-heading h2 { font-size: 22px; }
+}

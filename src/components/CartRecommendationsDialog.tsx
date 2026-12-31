@@ -28,6 +28,10 @@ export function CartRecommendationsDialog({ books }: { books: Product[] }) {
     ]),
   ).slice(0, 6);
   const saved = bundleDiscount(selected);
+  const total =
+    selected.reduce((sum, book) => sum + Math.round(book.price * 100), 0) -
+    Math.round(saved * 100);
+  const belowMinimum = selected.length > 0 && total < 200;
   const router = useRouter();
   const hasSuggestions = suggestions.length > 0;
   useEffect(() => {
@@ -69,8 +73,22 @@ export function CartRecommendationsDialog({ books }: { books: Product[] }) {
       <div className="rec-shell">
         <div className="rec-heading">
           <div>
-            <strong>Do Twojego koszyka</strong>
-            <h2 id="recommend-title">Może spodoba Ci się też</h2>
+            <strong role="status">
+              {selected.length
+                ? "W koszyku: " +
+                  selected.length +
+                  " · " +
+                  formatPrice(total / 100)
+                : "Twój koszyk jest pusty"}
+            </strong>
+            <h2 id="recommend-title">
+              {belowMinimum
+                ? "Dobierz drugi e-book"
+                : selected.length
+                  ? "Może spodoba Ci się też"
+                  : "Wybierz e-book"}
+            </h2>
+            {belowMinimum && <p>Minimalna płatność to 2 zł.</p>}
           </div>
           <button aria-label="Zamknij" onClick={close}>
             <X />
@@ -134,10 +152,27 @@ export function CartRecommendationsDialog({ books }: { books: Product[] }) {
         </div>
         <div className="rec-foot">
           <button onClick={close}>Kontynuuj zakupy</button>
-          <Link href="/koszyk" prefetch={true} onClick={close}>
-            <ShoppingBag size={18} />
-            Przejdź do koszyka <ArrowRight size={18} />
-          </Link>
+          {selected.length > 0 && (
+            <Link
+              className={belowMinimum ? "" : "rec-cart"}
+              href="/koszyk"
+              prefetch={true}
+              onClick={close}
+            >
+              <ShoppingBag size={18} />
+              Koszyk
+            </Link>
+          )}
+          {total >= 200 && (
+            <Link
+              className="rec-checkout"
+              href="/zamowienie"
+              prefetch={true}
+              onClick={close}
+            >
+              Do zamówienia <ArrowRight size={18} />
+            </Link>
+          )}
         </div>
       </div>
     </dialog>

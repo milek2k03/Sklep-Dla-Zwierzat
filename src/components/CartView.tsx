@@ -13,6 +13,20 @@ import {
 import { selectedSlugs, useCartStore, useCartHydrated } from "@/lib/cart-store";
 import { Cover, ProductCard } from "./ProductCard";
 import type { Product } from "@/types/product";
+// Keep contact fields in this tab only during client-side navigation.
+const contact = { fullName: "", email: "" };
+let expiry: ReturnType<typeof setTimeout> | undefined;
+function forgetContact() {
+  clearTimeout(expiry);
+  contact.fullName = contact.email = "";
+}
+function rememberContact(event: React.ChangeEvent<HTMLInputElement>) {
+  const { name, value } = event.currentTarget;
+  if (name !== "email" && name !== "fullName") return;
+  contact[name] = value;
+  clearTimeout(expiry);
+  expiry = setTimeout(forgetContact, 15 * 60 * 1000);
+}
 export function CartView({
   books,
   checkout = false,
@@ -24,6 +38,7 @@ export function CartView({
 }) {
   const ready = useCartHydrated(),
     cart = useCartStore(),
+    [hasCode, setHasCode] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const slugs = selectedSlugs(
@@ -46,6 +61,9 @@ export function CartView({
   const total =
     selected.reduce((sum, b) => sum + Math.round(b.price * 100), 0) / 100 -
     savings;
+  useEffect(() => {
+    if (ready && !selected.length) forgetContact();
+  }, [ready, selected.length]);
   const tracked = useRef(false);
   useEffect(() => {
     if (ready && checkout && selected.length && !tracked.current) {
@@ -82,6 +100,7 @@ export function CartView({
       const result = await res.json();
       if (!res.ok || !result.checkoutUrl)
         throw Error(result.message || "Nie udało się rozpocząć płatności.");
+      forgetContact();
       location.assign(result.checkoutUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Spróbuj ponownie.");
@@ -89,7 +108,13 @@ export function CartView({
     }
   }
   return (
-    <section className="wrap paper narrow basket">
+    <section
+      className={
+        checkout
+          ? "wrap paper narrow basket checkout-page"
+          : "wrap paper narrow basket"
+      }
+    >
       <h1>{checkout ? "Zamówienie" : "Twój koszyk"}</h1>
       {!ready ? (
         <p>Wczytywanie…</p>
@@ -102,7 +127,7 @@ export function CartView({
         </>
       ) : (
         <>
-          <div className="box">
+          <div className="box cart-summary">
             {selected.map((b) => (
               <div key={b.slug} className="row basket-item">
                 <Cover book={b} />
@@ -132,13 +157,10 @@ export function CartView({
               </strong>
             </div>
             <p>
-              Po płatności każdy e-book otrzymasz w osobnym mailu jako załącznik
-              PDF. Jeśli pojedynczy plik będzie za duży, wyślemy link do jego
-              pobrania.
+              Po płatności wyślemy każdy PDF w osobnym mailu. Duże pliki
+              udostępnimy przez link.
             </p>
           </div>
-          {!checkout &&
-            offers.map((o) => <BundlePanel key={o.books[0].slug} offer={o} />)}
           {selected.some((b) => !canBuyBook(b) && !previewBook(b)) ? (
             <p>Usuń niedostępne pozycje, aby kontynuować.</p>
           ) : !dryRun && Math.round(total * 100) < 200 ? (
@@ -177,6 +199,8 @@ export function CartView({
                   <input
                     autoComplete="name"
                     name="fullName"
+                    defaultValue={contact.fullName}
+                    onChange={rememberContact}
                     minLength={3}
                     required
                   />
@@ -186,6 +210,8 @@ export function CartView({
                   <input
                     type="email"
                     name="email"
+                    defaultValue={contact.email}
+                    onChange={rememberContact}
                     autoComplete="email"
                     required
                   />
@@ -204,6 +230,7 @@ export function CartView({
                           autoCapitalize="characters"
                           autoComplete="off"
                           name="discountCode"
+                          onChange={(e) => setHasCode(!!e.target.value.trim())}
                           maxLength={40}
                         />
                       </label>
@@ -216,18 +243,26 @@ export function CartView({
                 </p>
                 <label>
                   <input name="termsAccepted" type="checkbox" required />{" "}
-                  Akceptuję <Link href="/regulamin">regulamin</Link> i proszę o
-                  dostęp do PDF po opłaceniu zamówienia.
+                  Akceptuję{" "}
+                  <Link href="/regulamin" target="_blank" rel="noopener">
+                    regulamin
+                  </Link>{" "}
+                  i proszę o dostęp do PDF po opłaceniu zamówienia.
                 </label>
-                <label>
+                <label className="marketing-option">
                   <input name="marketingConsent" type="checkbox" /> Chcę
-                  otrzymywać od Szczypty Ciepła na podany adres e-mail
-                  wiadomości o produktach i promocjach. Zgoda jest opcjonalna,
-                  można ją wycofać w każdej chwili, pisząc na adres kontaktowy
-                  sklepu. Zakup nie wymaga tej zgody.
+                  otrzymywać e-maile o produktach i promocjach Szczypty Ciepła
+                  (opcjonalnie). Zgodę mogę wycofać w każdej chwili, pisząc do
+                  sklepu.
                 </label>
                 <p>
-                  <Link href="/polityka-prywatnosci">Polityka prywatności</Link>
+                  <Link
+                    href="/polityka-prywatnosci"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Polityka prywatności
+                  </Link>
                 </p>
                 {preview && (
                   <p>
@@ -242,16 +277,20 @@ export function CartView({
                       ? "Sprawdź formularz"
                       : preview
                         ? "Złóż zamówienie testowe"
-                        : "Zamawiam i płacę"}
+                        : hasCode && !savings
+                          ? "Zamawiam i płacę"
+                          : "Zamawiam i płacę " + formatPrice(total)}
                 </button>
                 {error && <p role="alert">{error}</p>}
               </form>
             )
           ) : (
             <Link href="/zamowienie" prefetch={true} className="cta">
-              Przejdź do zamówienia
+              Do zamówienia · {formatPrice(total)}
             </Link>
           )}
+          {!checkout &&
+            offers.map((o) => <BundlePanel key={o.books[0].slug} offer={o} />)}
         </>
       )}
       {ready &&

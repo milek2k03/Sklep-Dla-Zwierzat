@@ -1,4 +1,5 @@
 "use client";
+import { trackConversionEvent } from "@/lib/conversion-client";
 import { useRouter } from "next/navigation";
 import { useCartHydrated, useCartStore } from "@/lib/cart-store";
 import type { bundleOffers } from "@/lib/bundles";
@@ -21,8 +22,19 @@ export function BundlePanel({
     books.reduce((n, b) => n + (b.edition?.[key] ?? 0), 0);
   function add() {
     for (const b of missing)
-      if (!cart.items.some((i) => i.product.slug === b.slug))
-        cart.addItem(b, 1);
+      if (
+        !cart.items.some((i) => i.product.slug === b.slug) &&
+        cart.addItem(b, 1).added
+      ) {
+        trackConversionEvent({
+          eventType: "add_to_cart",
+          productSlug: b.slug,
+          productName: b.name,
+          amount: b.price,
+          quantity: 1,
+          metadata: { source: home ? "home_bundle" : "cart_bundle" },
+        });
+      }
     if (home) router.push("/koszyk");
   }
   return (
