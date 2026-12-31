@@ -3,6 +3,8 @@ import { CartRecommendationsDialog } from "./CartRecommendationsDialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, Menu, X } from "lucide-react";
+import type { Product } from "@/types/product";
+import { getCartLimit } from "@/lib/inventory";
 import { useState } from "react";
 import {
   selectedSlugs,
@@ -11,16 +13,21 @@ import {
   useCartHydrated,
   useCartStore,
 } from "@/lib/cart-store";
-export function Header({ catalog }: { catalog: string[] }) {
+export function Header({ catalog }: { catalog: Product[] }) {
+  const slugs = catalog.map((book) => book.slug);
   const pending = useBundlePrompt((s) => s.pending);
   const path = usePathname(),
     [open, setOpen] = useState(false),
-    count = useCartStore((s) => selectedSlugs(catalog, s.items).size),
+    count = useCartStore((s) => selectedSlugs(slugs, s.items).size),
     ready = useCartHydrated();
   if (path.startsWith("/admin")) return null;
   return (
     <>
-      {pending && <CartRecommendationsDialog />}
+      {pending && (
+        <CartRecommendationsDialog
+          books={catalog.filter((book) => getCartLimit(book) > 0)}
+        />
+      )}
       <header className="mast">
         <div
           className="wrap"
@@ -57,6 +64,7 @@ export function Header({ catalog }: { catalog: string[] }) {
             className="bag"
             aria-label={"Koszyk, produktów: " + (ready ? count : 0)}
             href="/koszyk"
+            prefetch={true}
             onNavigate={(e) => {
               if (!ready || count === catalog.length) return;
               e.preventDefault();

@@ -35,7 +35,7 @@ export default async function Layout({
         )}
       </head>
       <body className="flex min-h-screen flex-col">
-        <Header catalog={catalog.map((book) => book.slug)} />
+        <Header catalog={catalog} />
         <main className="flex-1">{children}</main>
         <Footer />
         <Providers />

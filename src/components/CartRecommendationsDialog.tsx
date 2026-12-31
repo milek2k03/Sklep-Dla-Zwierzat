@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { trackConversionEvent } from "@/lib/conversion-client";
 import Link from "next/link";
@@ -10,26 +10,13 @@ import { bundleOffers, bundleDiscount } from "@/lib/bundles";
 import type { Product } from "@/types/product";
 import { Cover } from "./ProductCard";
 
-export function CartRecommendationsDialog() {
+export function CartRecommendationsDialog({ books }: { books: Product[] }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [books, setBooks] = useState<Product[] | null>(null);
   const cart = useCartStore();
-  useEffect(() => {
-    const abort = new AbortController();
-    fetch("/api/products/recommendations", { signal: abort.signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setBooks)
-      .catch(() => {
-        if (!abort.signal.aborted) setBooks([]);
-      });
-    return () => {
-      abort.abort();
-    };
-  }, []);
-  const selected = (books ?? []).filter((b) =>
+  const selected = books.filter((b) =>
     cart.items.some((i) => i.product.slug === b.slug),
   );
-  const offer = bundleOffers(books ?? [], selected).find(
+  const offer = bundleOffers(books, selected).find(
     (o) =>
       o.missing.length &&
       (!selected.length || o.missing.length < o.books.length),
@@ -37,22 +24,20 @@ export function CartRecommendationsDialog() {
   const suggestions = Array.from(
     new Set([
       ...(offer?.missing ?? []),
-      ...(books ?? []).filter((b) => !selected.includes(b)),
+      ...books.filter((b) => !selected.includes(b)),
     ]),
   ).slice(0, 6);
   const saved = bundleDiscount(selected);
   const router = useRouter();
-  const loaded = books !== null;
   const hasSuggestions = suggestions.length > 0;
   useEffect(() => {
-    if (!loaded) return;
     if (hasSuggestions) {
       ref.current?.showModal();
       return;
     }
     useBundlePrompt.setState({ pending: false });
     router.push("/koszyk");
-  }, [loaded, hasSuggestions, router]);
+  }, [hasSuggestions, router]);
 
   if (!hasSuggestions) return null;
   function addBooks(group: Product[], bundle = false) {
@@ -149,7 +134,7 @@ export function CartRecommendationsDialog() {
         </div>
         <div className="rec-foot">
           <button onClick={close}>Kontynuuj zakupy</button>
-          <Link href="/koszyk" onClick={close}>
+          <Link href="/koszyk" prefetch={true} onClick={close}>
             <ShoppingBag size={18} />
             Przejdź do koszyka <ArrowRight size={18} />
           </Link>

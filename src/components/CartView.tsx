@@ -248,7 +248,7 @@ export function CartView({
               </form>
             )
           ) : (
-            <Link href="/zamowienie" className="cta">
+            <Link href="/zamowienie" prefetch={true} className="cta">
               Przejdź do zamówienia
             </Link>
           )}
