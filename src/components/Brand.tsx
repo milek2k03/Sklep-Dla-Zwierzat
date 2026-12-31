@@ -13,9 +13,7 @@ export function Brand() {
           d="M4 35Q3 33 6 33H58Q61 33 60 35C58 46 50 53 40 56L42 59Q43 61 40 61H24Q21 61 22 59L24 56C14 53 6 46 4 35Z"
         />
       </svg>
-      <span>
-        Szczypta Ciepła<span className="brand-dot">.</span>
-      </span>
+      <span>Szczypta Ciepła</span>
     </Link>
   );
 }
