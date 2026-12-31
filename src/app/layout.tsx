@@ -19,7 +19,6 @@ export const metadata: Metadata = {
   },
   description:
     "E-booki kulinarne z przepisami na co dzień, planami tygodniowymi i interaktywnymi listami zakupów.",
-  icons: { icon: "/icon.svg" },
 };
 export default async function Layout({
   children,

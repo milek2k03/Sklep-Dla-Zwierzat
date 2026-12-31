@@ -1,5 +1,6 @@
 "use client";
 import { Consent } from "./Consent";
+import { Brand } from "./Brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 export function Footer() {
@@ -7,9 +8,7 @@ export function Footer() {
   return p.startsWith("/admin") ? null : (
     <footer className="foot">
       <div className="wrap">
-        <Link className="signature" href="/">
-          Szczypta Ciepła.
-        </Link>
+        <Brand />
         {p === "/" ? (
           <a href="#ebooki">E-booki</a>
         ) : (

@@ -1,5 +1,6 @@
 "use client";
 import { CartRecommendationsDialog } from "./CartRecommendationsDialog";
+import { Brand } from "./Brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, Menu, X } from "lucide-react";
@@ -35,9 +36,7 @@ export function Header({ catalog }: { catalog: Product[] }) {
             if ((e.target as Element).closest("a")) setOpen(false);
           }}
         >
-          <Link href="/" className="signature">
-            Szczypta Ciepła.
-          </Link>
+          <Brand />
           <nav id="menu" className={open ? "shown" : ""}>
             {path === "/" ? (
               <>

@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#984632"/><text x="15" y="51" font-family="Georgia" font-style="italic" font-size="54" fill="white">S</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#994329"/>
+  <g color="#fff9ed" transform="translate(6.4 5.5) scale(.8)">
+    <path fill="#fff9ed" d="M31 34C25 28 12 25 12 15 12 4 25 1 32 11 39 0 52 4 52 14 52 22 42 25 38 31 39 24 46 20 46 14 46 8 38 7 32 20 26 8 18 8 18 15 18 22 30 25 31 34Z"/>
+<path fill="#fff9ed" d="M4 35Q3 33 6 33H58Q61 33 60 35C58 46 50 53 40 56L42 59Q43 61 40 61H24Q21 61 22 59L24 56C14 53 6 46 4 35Z"/>
+  </g>
+</svg>

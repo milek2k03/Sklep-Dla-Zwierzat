@@ -38,8 +38,23 @@ html:has(.mast) {
   justify-content: space-between;
 }
 .signature {
-  font: italic 600 clamp(32px, 3.8vw, 52px)/1 var(--display);
-  letter-spacing: -0.065em;
+  display: inline-flex;
+  align-items: center;
+  gap: .22em;
+  white-space: nowrap;
+  font: italic 600 clamp(31px, 3.45vw, 48px)/1 var(--display);
+  letter-spacing: -.042em;
+}
+.signature svg {
+  width: 1.08em;
+  height: 1.08em;
+  flex: none;
+}
+.signature svg, .brand-dot {
+  color: var(--rust);
+}
+.foot .signature:hover {
+  text-decoration: none;
 }
 .mast nav {
   gap: min(5vw, 72px);
@@ -402,7 +417,7 @@ body:has(#kontakt:target) .mast a[href="#kontakt"] {
     gap: 14px;
   }
   .signature {
-    font-size: clamp(26px, 7.6vw, 37px);
+    font-size: clamp(24px, 7.35vw, 37px);
   }
   .toggle {
     display: block;
