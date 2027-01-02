@@ -1321,8 +1321,7 @@ dialog.reader {
   gap: 12px;
 }
 .basket .cart-summary p,
-.basket .checkout-fields p,
-.basket .marketing-option {
+.basket .checkout-fields p {
   margin: 0;
   font-size: 16px;
   line-height: 1.45;
@@ -1332,6 +1331,40 @@ dialog.reader {
 .checkout-page .checkout-fields { gap: 14px; }
 .checkout-page .checkout-fields label { font-size: 16px; line-height: 1.5; }
 .checkout-page .checkout-fields input { scroll-margin-top: 110px; }
+.checkout-consents {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.checkout-consents label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.checkout-consents .consent-all {
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fcf6ef;
+}
+.consent-all strong {
+  display: block;
+  font-size: 19px;
+}
+.checkout-consents label input[type="checkbox"] {
+  flex: none;
+  width: 23px;
+  height: 23px;
+  margin: 0;
+  cursor: pointer;
+}
+.checkout-consents .consent-all input[type="checkbox"] {
+  width: 30px;
+  height: 30px;
+}
 @media (min-width: 700px) {
   .checkout-page .checkout-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .checkout-fields > * { grid-column: 1/-1; }

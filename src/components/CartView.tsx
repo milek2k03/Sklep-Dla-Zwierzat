@@ -241,20 +241,7 @@ export function CartView({
                   zakupie. Kod dostępu jest potrzebny tylko do pobierania przez
                   stronę.
                 </p>
-                <label>
-                  <input name="termsAccepted" type="checkbox" required />{" "}
-                  Akceptuję{" "}
-                  <Link href="/regulamin" target="_blank" rel="noopener">
-                    regulamin
-                  </Link>{" "}
-                  i proszę o dostęp do PDF po opłaceniu zamówienia.
-                </label>
-                <label className="marketing-option">
-                  <input name="marketingConsent" type="checkbox" /> Chcę
-                  otrzymywać e-maile o produktach i promocjach Szczypty Ciepła
-                  (opcjonalnie). Zgodę mogę wycofać w każdej chwili, pisząc do
-                  sklepu.
-                </label>
+                <CheckoutConsents />
                 <p>
                   <Link
                     href="/polityka-prywatnosci"
@@ -308,5 +295,65 @@ export function CartView({
         </>
       )}
     </section>
+  );
+}
+
+function CheckoutConsents() {
+  const [terms, setTerms] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const all = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (all.current) all.current.indeterminate = terms !== marketing;
+  }, [terms, marketing]);
+
+  return (
+    <fieldset className="checkout-consents">
+      <legend className="sr-only">Zgody przy zamówieniu</legend>
+      <label className="consent-all">
+        <input
+          ref={all}
+          type="checkbox"
+          checked={terms && marketing}
+          onChange={(event) => {
+            setTerms(event.target.checked);
+            setMarketing(event.target.checked);
+          }}
+        />
+        <span>
+          <strong>Zaznacz wszystko</strong>
+          Akceptuję regulamin i chcę otrzymywać opcjonalne e-maile o nowościach
+          i promocjach.
+        </span>
+      </label>
+      <label>
+        <input
+          name="termsAccepted"
+          type="checkbox"
+          required
+          checked={terms}
+          onChange={(event) => setTerms(event.target.checked)}
+        />
+        <span>
+          Akceptuję{" "}
+          <Link href="/regulamin" target="_blank" rel="noopener">
+            regulamin
+          </Link>{" "}
+          i proszę o dostęp do PDF po opłaceniu zamówienia.
+        </span>
+      </label>
+      <label>
+        <input
+          name="marketingConsent"
+          type="checkbox"
+          checked={marketing}
+          onChange={(event) => setMarketing(event.target.checked)}
+        />
+        <span>
+          Chcę otrzymywać e-maile o nowych e-bookach i promocjach Szczypty
+          Ciepła (opcjonalnie). Zgodę mogę wycofać w każdej chwili, pisząc do
+          sklepu.
+        </span>
+      </label>
+    </fieldset>
   );
 }
