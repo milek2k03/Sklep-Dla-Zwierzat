@@ -320,7 +320,7 @@ function CheckoutConsents() {
           }}
         />
         <span>
-          <strong>Zaznacz wszystkie</strong> (w tym zgodę marketingową)
+          <strong>Zaznacz wszystkie</strong>
         </span>
       </label>
       <label>
