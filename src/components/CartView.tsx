@@ -308,7 +308,7 @@ function CheckoutConsents() {
 
   return (
     <fieldset className="checkout-consents">
-      <legend className="sr-only">Zgody przy zamówieniu</legend>
+      <legend>Zgody przy zamówieniu</legend>
       <label className="consent-all">
         <input
           ref={all}
@@ -320,9 +320,7 @@ function CheckoutConsents() {
           }}
         />
         <span>
-          <strong>Zaznacz wszystko</strong>
-          Akceptuję regulamin i chcę otrzymywać opcjonalne e-maile o nowościach
-          i promocjach.
+          <strong>Zaznacz wszystkie</strong> (w tym zgodę marketingową)
         </span>
       </label>
       <label>
@@ -334,7 +332,7 @@ function CheckoutConsents() {
           onChange={(event) => setTerms(event.target.checked)}
         />
         <span>
-          Akceptuję{" "}
+          <b>Wymagane.</b> Akceptuję{" "}
           <Link href="/regulamin" target="_blank" rel="noopener">
             regulamin
           </Link>{" "}
@@ -349,9 +347,8 @@ function CheckoutConsents() {
           onChange={(event) => setMarketing(event.target.checked)}
         />
         <span>
-          Chcę otrzymywać e-maile o nowych e-bookach i promocjach Szczypty
-          Ciepła (opcjonalnie). Zgodę mogę wycofać w każdej chwili, pisząc do
-          sklepu.
+          <b>Opcjonalne.</b> Chcę otrzymywać e-maile o nowych e-bookach i promocjach
+          Szczypty Ciepła. Zgodę mogę wycofać w każdej chwili, pisząc do sklepu.
         </span>
       </label>
     </fieldset>
